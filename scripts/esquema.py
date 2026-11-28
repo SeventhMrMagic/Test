@@ -114,9 +114,21 @@ CORRECCIONES_VALORES = {
 }
 
 # DATOS_TEC guarda NLGI 00 y 000 como 0; se recuperan con la penetración
-# trabajada (00: 400-430, 000: 445-475).
+# trabajada (00: 400-430, 000: 445-475). Se codifican como -1 y -2 para que
+# la columna siga siendo numérica y ordenada (un CSV lee "00" como 0).
 PENETRACION_NLGI_00 = 400
 PENETRACION_NLGI_000 = 440
+NLGI_00 = -1
+NLGI_000 = -2
+
+# Notas propias que se agregan a diccionario_limpio.csv.
+NOTAS = {
+    "grado_nlgi": "NLGI 00 = -1 y 000 = -2 (recuperados de la penetración).",
+    "es_interlub": "True para productos de Interlub, False para la competencia (PDF).",
+    "id_producto_grasas": (
+        "Grasa de datos_grasas_Tec fusionada con este producto (emparejamiento de confianza alta)."
+    ),
+}
 
 # Propiedades del plan de calidad en las que 0 no es físicamente posible
 # y se usa como "sin especificar".
@@ -211,14 +223,18 @@ COLUMNAS_NO_NUMERICAS = {
     *COLUMNAS_CATEGORICAS,
 }
 
+# El prefijo "anti-" se une aparte (antidesgaste, anticorrosivo, ...).
 CORRECCIONES_ORTOGRAFICAS = {
     "solidos": "sólidos",
     "comunmente": "comúnmente",
-    "anti-oxidante": "antioxidante",
-    "anti-desgaste": "antidesgaste",
-    "anti-corrosiva": "anticorrosiva",
+    "común-mente": "comúnmente",
+    "excep-cionales": "excepcionales",
     "degaste": "desgaste",
     "microparticulas": "micropartículas",
+    "acidas": "ácidas",
+    "frio": "frío",
+    "los engrane": "los engranes",
+    "grasas universal": "grasa universal",
     "un grasa": "una grasa",
     "producto esta": "producto está",
     "esta elaborada": "está elaborada",

@@ -16,6 +16,9 @@ Salidas (data/processed):
         Origen, relevancia y notas de cada columna.
     mapa_grasas_tec.csv
         Emparejamiento propuesto entre datos_grasas_Tec y DATOS_TEC.
+    productos_unificados.csv
+        Las tres fuentes en una tabla; las grasas con emparejamiento de
+        confianza alta se fusionan con su producto de DATOS_TEC.
 
 Uso:
     uv run python scripts/limpiar_datos.py
@@ -164,7 +167,7 @@ def limpiar_texto(texto: str) -> str:
     texto = " ".join(oraciones).lower()
     for incorrecto, correcto in esq.CORRECCIONES_ORTOGRAFICAS.items():
         texto = re.sub(rf"\b{incorrecto}\b", correcto, texto)
-    return texto
+    return re.sub(r"\banti-(?=\w)", "anti", texto)
 
 
 def limpiar_categoria(valor: str, columna: str) -> str | None:
@@ -271,19 +274,18 @@ def limpiar(
     for columna, medida in medidas.items():
         frame[columna] = medida["valor"]
 
-    frame["grado_nlgi"] = etiquetar_nlgi(
+    frame["grado_nlgi"] = corregir_nlgi(
         frame["grado_nlgi"], frame["penetracion_cono_25c_dmm"]
     )
     return limpiar_plan_calidad(frame), medidas
 
 
-def etiquetar_nlgi(grado: pd.Series, penetracion: pd.Series) -> pd.Series:
-    """Devuelve el grado NLGI como etiqueta ('000', '00', '0', '1.5', ...)."""
-    etiqueta = grado.map(lambda g: f"{g:g}", na_action="ignore")
+def corregir_nlgi(grado: pd.Series, penetracion: pd.Series) -> pd.Series:
+    grado = grado.copy()
     cero = grado == 0
-    etiqueta[cero & (penetracion >= esq.PENETRACION_NLGI_00)] = "00"
-    etiqueta[cero & (penetracion >= esq.PENETRACION_NLGI_000)] = "000"
-    return etiqueta
+    grado[cero & (penetracion >= esq.PENETRACION_NLGI_00)] = esq.NLGI_00
+    grado[cero & (penetracion >= esq.PENETRACION_NLGI_000)] = esq.NLGI_000
+    return grado
 
 
 # --- Esquema común ----------------------------------------------------------
@@ -389,6 +391,49 @@ def emparejar_grasas(grasas: pd.DataFrame, tec: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(filas)
 
 
+def unir_productos(
+    tablas: dict[str, pd.DataFrame], mapa: pd.DataFrame
+) -> tuple[pd.DataFrame, pd.Series]:
+    """Une las tres fuentes en una sola tabla de productos.
+
+    Las grasas emparejadas con confianza alta se fusionan con su producto de
+    DATOS_TEC: se conservan los valores de DATOS_TEC y los vacíos (entre
+    ellos las descripciones) se completan con datos_grasas_Tec. En las
+    columnas _detalle gana datos_grasas_Tec, que trae la etiqueta más fina.
+    Las demás grasas quedan como filas propias. Devuelve también, por
+    columna, cuántos valores no nulos diferían entre ambas fuentes.
+    """
+    tec = tablas["tec"].set_index("id_producto")
+    grasas = tablas["grasas"].set_index("id_producto")
+    pares = mapa.loc[mapa["confianza"] == "alta"].set_index("id_producto_tec")
+    pares = pares["id_producto_grasas"]
+
+    emparejadas = grasas.loc[pares.to_numpy()].set_axis(pares.index)
+    columnas = tec.columns.difference(["fuente", "codigo_producto", "id_origen"])
+    detalle = [c for c in columnas if c.endswith("_detalle")]
+    # Columnas que DATOS_TEC no trae (p. ej. descripciones) se leen como float vacías.
+    tec = tec.astype({c: emparejadas[c].dtype for c in columnas if tec[c].isna().all()})
+    actuales = tec.loc[pares.index, columnas]
+    nuevas = emparejadas[columnas]
+    conflictos = (actuales.notna() & nuevas.notna() & actuales.ne(nuevas)).sum()
+
+    tec.loc[pares.index, columnas] = actuales.combine_first(nuevas)
+    tec.loc[pares.index, detalle] = nuevas[detalle].combine_first(actuales[detalle])
+    tec["id_producto_grasas"] = pares
+
+    unificado = pd.concat(
+        [
+            tec.reset_index(),
+            grasas.drop(index=pares.to_numpy()).reset_index(),
+            tablas["pdf"],
+        ],
+        ignore_index=True,
+    )
+    unificado.insert(2, "es_interlub", unificado["fuente"] != "pdf")
+    conflictos = conflictos.drop(detalle)
+    return unificado, conflictos[conflictos > 0]
+
+
 # --- Diccionario ------------------------------------------------------------
 
 
@@ -485,7 +530,8 @@ def construir_diccionario(
             "relevancia": relevancia,
             "significado": leyenda.get(sin_acentos(relevancia)) if relevancia else None,
             "importante": importante,
-            "nota": info.get("nota"),
+            "nota": " ".join(filter(None, [info.get("nota"), esq.NOTAS.get(columna)]))
+            or None,
             "tipo": str(union[columna].dtype),
         }
         for fuente, tabla in tablas.items():
@@ -551,13 +597,28 @@ def main() -> None:
         frame.drop(columns=plan_calidad).to_csv(processed / SALIDAS[fuente], **escribir)
     calidad.to_csv(processed / "plan_calidad_limpio.csv", **escribir)
 
+    mapa = emparejar_grasas(limpias["grasas"], limpias["tec"])
+    mapa.to_csv(processed / "mapa_grasas_tec.csv", **escribir)
+
+    productos = {f: df.drop(columns=plan_calidad) for f, df in limpias.items()}
+    unificado, conflictos = unir_productos(productos, mapa)
+    unificado.to_csv(processed / "productos_unificados.csv", **escribir)
+
     diccionario = construir_diccionario(
         limpias, originales, raw / "Diccionario_DATOS_TEC.xlsx"
     )
+    solo_unificado = pd.DataFrame(
+        {
+            "variable": columna,
+            "archivo": "productos_unificados.csv",
+            "grupo": "identificador",
+            "nota": esq.NOTAS[columna],
+            "tipo": str(unificado[columna].dtype),
+        }
+        for columna in ("es_interlub", "id_producto_grasas")
+    )
+    diccionario = pd.concat([diccionario, solo_unificado], ignore_index=True)
     diccionario.to_csv(processed / "diccionario_limpio.csv", **escribir)
-
-    mapa = emparejar_grasas(limpias["grasas"], limpias["tec"])
-    mapa.to_csv(processed / "mapa_grasas_tec.csv", **escribir)
 
     print(
         f"Columnas de producto: {len(columnas) - len(plan_calidad)}, del plan de calidad: {len(plan_calidad)}"
@@ -576,6 +637,11 @@ def main() -> None:
             f"códigos repetidos: {repetidos}"
         )
     print(f"Emparejamiento grasas -> tec: {mapa['confianza'].value_counts().to_dict()}")
+    print(
+        f"productos_unificados.csv: {len(unificado)} filas, "
+        f"{unificado['id_producto_grasas'].notna().sum()} grasas fusionadas con DATOS_TEC, "
+        f"valores en conflicto: {conflictos.to_dict()}"
+    )
 
 
 if __name__ == "__main__":
