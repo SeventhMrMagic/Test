@@ -158,7 +158,7 @@ def limpiar_texto(texto: str) -> str:
     texto = re.sub(r"<[^>]+>", " ", texto)
     oraciones = []
     for parte in re.split(r"[\r\n]+|@", texto):
-        parte = normalizar_espacios(parte)
+        parte = re.sub(r"\s+([.,;:])", r"\1", normalizar_espacios(parte))
         if parte:
             oraciones.append(parte if parte[-1] in ".;:!?" else parte + ".")
     texto = " ".join(oraciones).lower()
@@ -252,7 +252,9 @@ def limpiar(
 
     for columna, correcciones in esq.CORRECCIONES_VALORES.items():
         if columna in frame:
-            frame[columna] = frame[columna].replace(correcciones)
+            frame[columna] = frame[columna].map(
+                lambda v, c=correcciones: c.get(v, v), na_action="ignore"
+            )
 
     # El diccionario indica que tener registro NSF equivale a grado alimenticio.
     # Tabla_Grasas no trae número, solo "Sí – H1" / "No indicado".
@@ -269,7 +271,19 @@ def limpiar(
     for columna, medida in medidas.items():
         frame[columna] = medida["valor"]
 
+    frame["grado_nlgi"] = etiquetar_nlgi(
+        frame["grado_nlgi"], frame["penetracion_cono_25c_dmm"]
+    )
     return limpiar_plan_calidad(frame), medidas
+
+
+def etiquetar_nlgi(grado: pd.Series, penetracion: pd.Series) -> pd.Series:
+    """Devuelve el grado NLGI como etiqueta ('000', '00', '0', '1.5', ...)."""
+    etiqueta = grado.map(lambda g: f"{g:g}", na_action="ignore")
+    cero = grado == 0
+    etiqueta[cero & (penetracion >= esq.PENETRACION_NLGI_00)] = "00"
+    etiqueta[cero & (penetracion >= esq.PENETRACION_NLGI_000)] = "000"
+    return etiqueta
 
 
 # --- Esquema común ----------------------------------------------------------
