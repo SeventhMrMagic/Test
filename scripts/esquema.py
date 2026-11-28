@@ -105,9 +105,18 @@ COLUMNAS_CATEGORICAS = [
 ]
 
 # Errores de captura detectados al revisar los valores únicos.
+# None descarta valores imposibles: 42278 cSt para un aceite cuyo plan de
+# calidad pide 10-20 cSt, y un punto de congelamiento de +155 °C.
 CORRECCIONES_VALORES = {
     "penetracion_cono_25c_dmm": {"31 - 330": "310 - 330"},
+    "viscosidad_40c_cst": {"42278": None},
+    "punto_congelamiento_c": {"155": None},
 }
+
+# DATOS_TEC guarda NLGI 00 y 000 como 0; se recuperan con la penetración
+# trabajada (00: 400-430, 000: 445-475).
+PENETRACION_NLGI_00 = 400
+PENETRACION_NLGI_000 = 440
 
 # Propiedades del plan de calidad en las que 0 no es físicamente posible
 # y se usa como "sin especificar".
