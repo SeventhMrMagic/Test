@@ -1,6 +1,7 @@
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
-from pathlib import Path
 
 COLS = [
     "CodigoProducto", "Familia", "Aceite_Base", "Carga_Timken_Ok_lb", "Corrosión_al_Cobre",
