@@ -253,7 +253,7 @@ def recomendar(q, oblig=(), pesos=None, metodo="distancia", orden="similitud", n
             m &= np.array([dentro(k, a, q[k]) is True for a in f[k]])
     g = f[m]
     if g.empty:
-        return {"demo": demo, "total": len(f), "descartadas": int(len(f)), "items": [], "usadas": list(q)}
+        return {"demo": demo, "total": len(f), "descartadas": len(f), "items": [], "usadas": list(q)}
     cos, dist, d = puntajes(f, g, q, w)
     t = pd.DataFrame({"cos": cos, "dist": dist, "d": d}, index=g.index)
     t["aj"] = [len([a for a in ajustes(g.loc[i], q) if a["estado"] == "ajuste"]) for i in g.index]
@@ -320,7 +320,7 @@ def pdf(arch):
         txt = "\n".join((pg.extract_text() or "") for pg in doc.pages)
     t = txt.replace(",", ".")
     # Los números de norma (ASTM D217, DIN 51562, ...) se confundían con mediciones.
-    t = re.sub(r"\b(?:ASTM|DIN|ISO|IP|EN)(?:\s+(?:ISO|EN))?\s*D?\s*\d+(?:[-–]\d+)?", " ", t, flags=re.I)
+    t = re.sub(r"\b(?:ASTM|DIN|ISO|IP|EN)(?:\s+(?:ISO|EN))?\s*D?\s*\d+(?:[-–]\d+)?", " ", t, flags=re.IGNORECASE)
     pats = {
         "nlgi": r"(?:NLGI)[^\n\d]{0,20}(\d{1,3})",
         "pen": r"(?:penetra\w*)[^\n\d]{0,60}(\d{3}(?:\s*[–-]\s*\d{3})?)",
@@ -333,18 +333,18 @@ def pdf(arch):
     out = {}
     for k, p in pats.items():
         lo, hi = RANGOS_PDF[k]
-        validos = (num(m.group(1)) for m in re.finditer(p, t, re.I))
+        validos = (num(m.group(1)) for m in re.finditer(p, t, re.IGNORECASE))
         v = next((x for x in validos if lo <= x <= hi), None)
         if v is not None:
             out[k] = v
-    m = re.search(r"(-?\d{2,3})\s*°?\s*C?\s*(?:a|to|hasta|–|-)\s*\+?(\d{3})\s*°?\s*C", t, re.I)
+    m = re.search(r"(-?\d{2,3})\s*°?\s*C?\s*(?:a|to|hasta|–|-)\s*\+?(\d{3})\s*°?\s*C", t, re.IGNORECASE)
     if m:
         out["tmin"], out["tmax"] = float(m.group(1)), float(m.group(2))
     if re.search(r"\bH1\b", t):
         out["nsf"] = "H1"
     for k in ("esp", "base", "color"):
         lab = {"esp": r"(?:espesante|thickener)", "base": r"(?:aceite base|base oil)", "color": r"(?:color|colour)"}[k]
-        m = re.search(lab + r"[:\s]+([^\n]{3,40})", t, re.I)
+        m = re.search(lab + r"[:\s]+([^\n]{3,40})", t, re.IGNORECASE)
         if m:
             out[k] = cat(k, m.group(1))
     return out

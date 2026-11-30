@@ -1,10 +1,9 @@
 import io
 
+import motor
 import pandas as pd
 from flask import Flask, jsonify, render_template, request, send_file
 from openpyxl.styles import Alignment, Font, PatternFill
-
-import motor
 
 app = Flask(__name__)
 
