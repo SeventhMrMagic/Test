@@ -40,7 +40,7 @@ Si no hay `CATALOGO`, se usa `data/catalogo_demo.csv`. Los errores nunca incluye
 
 | Vista | Qué tiene |
 |---|---|
-| Recomendar | Ficha guardada o PDF, valores editables con candado (obligatoria) y peso ×1 a ×3, ranking con método coseno (por defecto) o distancia, similitud de texto TF-IDF opcional (+ Texto) y orden por similitud o por ajustes, detalle con ajustes, regresión, comparación propiedad por propiedad y mapa distancia contra coseno, exportación a Excel |
+| Recomendar | Ficha guardada o PDF, valores editables con candado (obligatoria) y peso ×1 a ×3, ranking con método distancia (por defecto) o coseno, similitud de texto TF-IDF opcional (+ Texto) y orden por similitud o por ajustes, detalle con ajustes, regresión, comparación propiedad por propiedad y mapa distancia contra coseno, exportación a Excel |
 | Catálogo | Conteos, tipos de columna, cobertura por columna con filtro por rango, búsqueda y orden |
 | Método | Fórmulas de ambos métodos, plano interactivo para comparar distancia y coseno, tolerancias y regresión |
 
