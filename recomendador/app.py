@@ -1,5 +1,6 @@
 import io
 
+import lector_pdf
 import motor
 import pandas as pd
 from flask import Flask, jsonify, render_template, request, send_file
@@ -64,7 +65,7 @@ def pdf():
     a = request.files.get("pdf")
     if not a:
         raise ValueError("Adjunta un PDF.")
-    return jsonify(motor.pdf(io.BytesIO(a.read())))
+    return jsonify(lector_pdf.leer_pdf(io.BytesIO(a.read())))
 
 
 @app.post("/api/recomendar")
