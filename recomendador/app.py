@@ -7,7 +7,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 
 app = Flask(__name__)
 
-COLS_TOP = ["Posición", "Código", "Familia", "Similitud distancia", "Coseno", "Ajustes"]
+COLS_TOP = ["Posición", "Código", "Familia", "Coseno", "Similitud distancia", "Ajustes"]
 COLS_AJ = ["Código", "Propiedad", "Actual", "Pedido", "Unidad", "Estado"]
 
 
@@ -71,7 +71,7 @@ def pdf():
 def recomendar():
     b = request.get_json(force=True)
     r = motor.recomendar(b.get("valores", {}), b.get("obligatorias", []), b.get("pesos", {}),
-                         b.get("metodo", "distancia"), b.get("orden", "similitud"))
+                         b.get("metodo", "coseno"), b.get("orden", "similitud"))
     if r["items"]:
         r["regresion"] = motor.estimar(r["items"][0], b.get("valores", {}))
     return jsonify(r)
@@ -87,7 +87,7 @@ def estimar():
 def excel():
     b = request.get_json(force=True)
     r = motor.recomendar(b.get("valores", {}), b.get("obligatorias", []), b.get("pesos", {}),
-                         b.get("metodo", "distancia"), b.get("orden", "similitud"))
+                         b.get("metodo", "coseno"), b.get("orden", "similitud"))
     top = pd.DataFrame([{
         "Posición": i + 1, "Código": x["codigo"], "Familia": x["familia"],
         "Similitud distancia": x["distancia"], "Coseno": x["coseno"],

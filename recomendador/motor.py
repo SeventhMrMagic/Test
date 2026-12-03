@@ -5,6 +5,11 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+from sklearn.metrics.pairwise import cosine_similarity
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 RAIZ = Path(__file__).parent
 DEMO = RAIZ / "data" / "catalogo_demo.csv"
@@ -57,6 +62,7 @@ COLORES = [
 
 
 def num(v):
+    """Convierte un valor de ficha a número: rangos al punto medio, '290 ± 15' a 290, NLGI 00/000 a -1/-2."""
     if v is None or (isinstance(v, float) and np.isnan(v)):
         return np.nan
     if isinstance(v, (int, float, np.number)):
@@ -75,6 +81,7 @@ def num(v):
 
 
 def cat(k, v):
+    """Lleva una categoría al vocabulario común de la propiedad k."""
     if v is None or (isinstance(v, float) and np.isnan(v)):
         return None
     s = str(v).lower().strip()
@@ -93,6 +100,7 @@ def cat(k, v):
 
 
 def ruta():
+    """Catálogo a usar: variable CATALOGO, config.local, base unificada o demo, en ese orden."""
     r = os.environ.get("CATALOGO")
     cfg = RAIZ / "config.local"
     if not r and cfg.exists():
@@ -105,6 +113,7 @@ def ruta():
 
 
 def leer(p):
+    """Lee el catálogo conservando los códigos como texto."""
     if p.suffix in (".xlsx", ".xls"):
         return pd.read_excel(p)
     return pd.read_csv(p, dtype={"codigo_producto": str, "registro_nsf": str})
@@ -125,6 +134,7 @@ def descripcion(d):
 
 
 def valor(fila, k):
+    """Primer valor no vacío de la propiedad k entre sus columnas posibles."""
     for c in P[k][2]:
         if c in fila and not pd.isna(fila[c]):
             return fila[c]
@@ -132,6 +142,7 @@ def valor(fila, k):
 
 
 def rasgos(d):
+    """Tabla con una columna por propiedad: numéricas como float y categóricas homologadas."""
     f = pd.DataFrame(index=d.index)
     for k in P:
         v = [valor(r, k) for _, r in d.iterrows()]
@@ -141,6 +152,7 @@ def rasgos(d):
 
 @lru_cache(maxsize=1)
 def catalogo():
+    """Rasgos de las grasas candidatas con código y descripción; se calcula una vez."""
     p = ruta()
     d = candidatos(leer(p))
     f = rasgos(d)
@@ -151,6 +163,7 @@ def catalogo():
 
 
 def resumen():
+    """Tamaño, tipos y porcentaje de faltantes del catálogo para la vista Catálogo."""
     p = ruta()
     d = candidatos(leer(p))
     falt = (d.isna().mean() * 100).round(1)
@@ -181,6 +194,7 @@ def consultas():
 
 
 def dentro(k, a, q):
+    """True si el valor a cumple lo pedido q (exacto en categorías, ±10 % o mejor en numéricas); None sin dato."""
     if a is None or pd.isna(a):
         return None
     t = P[k][4]
@@ -193,6 +207,7 @@ def dentro(k, a, q):
 
 
 def ajustes(fila, q):
+    """Propiedades de la grasa que no cumplen lo pedido o no tienen dato."""
     out = []
     for k, v in q.items():
         ok = dentro(k, fila[k], v)
@@ -205,6 +220,7 @@ def ajustes(fila, q):
 
 
 def limpio(q):
+    """Consulta sin valores vacíos, con numéricas y categorías ya convertidas."""
     out = {}
     for k, v in q.items():
         if k not in P or v is None or v == "" or (not isinstance(v, str) and pd.isna(v)):
@@ -215,33 +231,89 @@ def limpio(q):
     return out
 
 
-def puntajes(f, g, q, w):
+def tabla_sklearn(x, nk, ck):
+    """Numéricas como float y categóricas como object con NaN, como espera SimpleImputer."""
+    x = x[nk + ck].copy()
+    x[nk] = x[nk].astype(float)
+    for k in ck:
+        x[k] = x[k].astype(object).where(x[k].notna(), np.nan)
+    return x
+
+
+@lru_cache(maxsize=1)
+def matriz():
+    """Matriz de características del catálogo, con la estructura del cuaderno del equipo.
+
+    Numéricas: puntaje z y faltantes en 0 (la media). Categóricas: one-hot, sin
+    columna de faltantes. A diferencia del cuaderno se usa StandardScaler en vez
+    de MinMaxScaler: centrar en la media hace que el coseno compare desviaciones
+    y no premie valores grandes (ver evaluacion.py).
+    """
+    f, _ = catalogo()
+    ks = [k for k in P if f[k].notna().any()]
+    nk = [k for k in ks if k in NUM]
+    ck = [k for k in ks if k not in NUM]
+    numericas = Pipeline([
+        ("scaler", StandardScaler()),
+        ("imputer", SimpleImputer(strategy="constant", fill_value=0.0)),
+    ])
+    categoricas = Pipeline([
+        ("imputer", SimpleImputer(strategy="constant", fill_value="MISSING")),
+        ("encoder", OneHotEncoder(sparse_output=False, handle_unknown="ignore")),
+    ])
+    pre = ColumnTransformer([("num", numericas, nk), ("cat", categoricas, ck)])
+    X = pre.fit_transform(tabla_sklearn(f, nk, ck))
+    nombres = pre.get_feature_names_out()
+    validas = [i for i, nom in enumerate(nombres) if not nom.endswith("_MISSING")]
+    return pre, validas, [nombres[i] for i in validas], X[:, validas], nk, ck
+
+
+def coseno(q, pos, w):
+    """Similitud coseno entre la consulta y las candidatas en las filas pos de la matriz."""
+    pre, validas, nombres, X, nk, ck = matriz()
+    activas = [k for k in q if k in nk or k in ck]
+    cols, llaves = [], []
+    for j, nom in enumerate(nombres):
+        tipo, col = nom.split("__", 1)
+        k = next((k for k in activas if (tipo == "num" and col == k) or (tipo == "cat" and col.startswith(f"{k}_"))), None)
+        if k:
+            cols.append(j)
+            llaves.append(k)
+    if not cols:
+        return np.zeros(len(pos))
+    consulta = tabla_sklearn(pd.DataFrame([{k: q.get(k, np.nan) for k in nk + ck}]), nk, ck)
+    peso = np.sqrt([w.get(k, 1.0) for k in llaves])
+    xq = pre.transform(consulta)[:, validas][:, cols] * peso
+    xc = X[pos][:, cols] * peso
+    return cosine_similarity(xq, xc)[0]
+
+
+def distancia(f, g, q, w):
+    """Distancia euclidiana ponderada sobre puntajes z; las categorías suman 1 si no coinciden."""
     kn = [k for k in q if k in NUM]
     kc = [k for k in q if k not in NUM]
-    n = len(g)
-    cos = np.zeros(n)
-    sq = np.zeros(n)
+    sq = np.zeros(len(g))
     wt = sum(w.get(k, 1.0) for k in q) or 1.0
     if kn:
         todo = f[kn].astype(float).to_numpy()
-        x = g[kn].astype(float).to_numpy()
         mu = np.nanmean(todo, axis=0)
         sd = np.nanstd(todo, axis=0)
         sd[~(sd > 0)] = 1.0
-        z = np.nan_to_num((x - mu) / sd)
+        z = np.nan_to_num((g[kn].astype(float).to_numpy() - mu) / sd)
         zq = (np.array([q[k] for k in kn]) - mu) / sd
         r = np.sqrt([w.get(k, 1.0) for k in kn])
-        a, b = zq * r, z * r
-        den = np.linalg.norm(a) * np.linalg.norm(b, axis=1)
-        cos = np.divide(b @ a, den, out=np.zeros(n), where=den > 0)
         sq += (((z - zq) * r) ** 2).sum(axis=1)
     for k in kc:
         sq += w.get(k, 1.0) * (g[k].to_numpy() != q[k]).astype(float)
-    d = np.sqrt(sq / wt)
-    return cos, 1 / (1 + d), d
+    return np.sqrt(sq / wt)
 
 
-def recomendar(q, oblig=(), pesos=None, metodo="distancia", orden="similitud", n=10):
+def recomendar(q, oblig=(), pesos=None, metodo="coseno", orden="similitud", n=10):
+    """Ordena las grasas del catálogo por parecido con la consulta q.
+
+    oblig: propiedades que funcionan como filtro. pesos: importancia de cada
+    propiedad (1 por defecto). metodo: "coseno" o "distancia".
+    """
     f, demo = catalogo()
     q = limpio(q)
     if not q:
@@ -254,8 +326,8 @@ def recomendar(q, oblig=(), pesos=None, metodo="distancia", orden="similitud", n
     g = f[m]
     if g.empty:
         return {"demo": demo, "total": len(f), "descartadas": len(f), "items": [], "usadas": list(q)}
-    cos, dist, d = puntajes(f, g, q, w)
-    t = pd.DataFrame({"cos": cos, "dist": dist, "d": d}, index=g.index)
+    d = distancia(f, g, q, w)
+    t = pd.DataFrame({"cos": coseno(q, np.flatnonzero(m), w), "dist": 1 / (1 + d), "d": d}, index=g.index)
     t["aj"] = [len([a for a in ajustes(g.loc[i], q) if a["estado"] == "ajuste"]) for i in g.index]
     t["rk_cos"] = t["cos"].rank(ascending=False, method="first").astype(int)
     t["rk_dist"] = t["dist"].rank(ascending=False, method="first").astype(int)
@@ -265,7 +337,7 @@ def recomendar(q, oblig=(), pesos=None, metodo="distancia", orden="similitud", n
     for i in t.index[: max(5, n)]:
         r = g.loc[i]
         items.append({
-            "codigo": r["codigo"], "familia": r["familia"],
+            "fila": int(i), "codigo": r["codigo"], "familia": r["familia"],
             "color": None if pd.isna(r["color"]) else str(r["color"]), "coseno": round(float(t.at[i, "cos"]), 4),
             "distancia": round(float(t.at[i, "dist"]), 4), "d": round(float(t.at[i, "d"]), 4),
             "rk_cos": int(t.at[i, "rk_cos"]), "rk_dist": int(t.at[i, "rk_dist"]),
@@ -277,6 +349,7 @@ def recomendar(q, oblig=(), pesos=None, metodo="distancia", orden="similitud", n
 
 @lru_cache(maxsize=1)
 def modelo(y="gota", xs=("tmax", "v40", "pen", "sold")):
+    """Regresión lineal múltiple por mínimos cuadrados de y sobre xs con R² y R² ajustado."""
     f, _ = catalogo()
     d = f[[y, *xs]].astype(float).dropna()
     X = np.column_stack([np.ones(len(d)), d[list(xs)].to_numpy()])
@@ -290,6 +363,7 @@ def modelo(y="gota", xs=("tmax", "v40", "pen", "sold")):
 
 
 def estimar(item, q):
+    """Cambio estimado en el punto de gota si la grasa se ajusta a los valores de la consulta."""
     m = modelo()
     q = limpio(q)
     v = item["valores"]
@@ -315,6 +389,7 @@ RANGOS_PDF = {
 
 
 def pdf(arch):
+    """Extrae propiedades del texto de una ficha PDF; el usuario las revisa antes de buscar."""
     import pdfplumber
     with pdfplumber.open(arch) as doc:
         txt = "\n".join((pg.extract_text() or "") for pg in doc.pages)

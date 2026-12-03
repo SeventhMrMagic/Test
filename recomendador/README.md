@@ -40,7 +40,7 @@ Si no hay `CATALOGO`, se usa `data/catalogo_demo.csv`. Los errores nunca incluye
 
 | Vista | Qué tiene |
 |---|---|
-| Recomendar | Ficha guardada o PDF, valores editables con candado (obligatoria) y peso ×1 a ×3, ranking con método distancia o coseno y orden por similitud o por ajustes, detalle con ajustes, regresión, comparación propiedad por propiedad y mapa distancia contra coseno, exportación a Excel |
+| Recomendar | Ficha guardada o PDF, valores editables con candado (obligatoria) y peso ×1 a ×3, ranking con método coseno (por defecto) o distancia y orden por similitud o por ajustes, detalle con ajustes, regresión, comparación propiedad por propiedad y mapa distancia contra coseno, exportación a Excel |
 | Catálogo | Conteos, tipos de columna, cobertura por columna con filtro por rango, búsqueda y orden |
 | Método | Fórmulas de ambos métodos, plano interactivo para comparar distancia y coseno, tolerancias y regresión |
 
@@ -52,6 +52,7 @@ Atajos: `Ctrl K` (`⌘ K` en Mac) abre la paleta de comandos para cargar fichas,
 |---|---|
 | `app.py` | Rutas Flask: `/`, `/api/props`, `/api/consultas`, `/api/catalogo`, `/api/pdf`, `/api/recomendar`, `/api/estimar`, `/api/excel` |
 | `motor.py` | Lectura del catálogo, filtros obligatorios, similitud coseno y por distancia, ajustes, regresión y lectura de PDF |
+| `reporte.py` | Top 5 de cada ficha de la competencia, ajustes, punto de gota estimado y métricas de evaluación en `data/processed/resultados_recomendador.xlsx` |
 | `demo.py` | Genera `data/catalogo_demo.csv` (60 grasas simuladas, mismo esquema de 76 columnas, semilla fija) |
 | `templates/index.html`, `static/style.css`, `static/app.js` | Interfaz |
 | `static/liquido.js` | Simulación de grasa en tiempo real (WebGL) de la pantalla de inicio; si el equipo no tiene WebGL se muestra la gota fija |

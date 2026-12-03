@@ -43,7 +43,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
 const st = {
   props: [], opciones: {}, consultas: [], valores: {}, base: {}, oblig: new Set(), pesos: {},
-  metodo: "distancia", orden: "similitud", res: null, sel: null, prev: {}, cat: null, q: null,
+  metodo: "coseno", orden: "similitud", res: null, sel: null, prev: {}, cat: null, q: null,
   orden_cat: { k: "pct", asc: true }, cubeta: "todas", cargada: false, nombre: "", sucio: false, vista: "recomendar",
 };
 
