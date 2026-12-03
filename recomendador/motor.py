@@ -51,6 +51,8 @@ PESOS_BASE = {"v40": 4.0, "nlgi": 0.5, "pen": 0.5}
 LOGARITMICAS = ("v40",)
 # Diferencia al cuadrado que se asigna en la distancia a una propiedad sin dato.
 FALTANTE = 1.0
+# El reto pide al menos 5 recomendaciones por ficha.
+MINIMO = 5
 
 # Similitud de texto (opcional): se suma al puntaje con este peso.
 COLUMNAS_TEXTO = ["subtitulo", "descripcion", "beneficios", "aplicaciones"]
@@ -376,7 +378,9 @@ def similitud_texto(texto, pos):
 def recomendar(q, oblig=(), pesos=None, metodo="distancia", orden="similitud", n=10, texto=""):
     """Ordena las grasas del catálogo por parecido con la consulta q.
 
-    oblig: propiedades que funcionan como filtro. pesos: multiplicador que elige
+    oblig: propiedades que funcionan como filtro; si dejan menos de MINIMO grasas,
+    se completa con las más cercanas que no cumplen, marcadas en "incumple".
+    pesos: multiplicador que elige
     el usuario sobre PESOS_BASE (1 por defecto). metodo: "coseno" o "distancia".
     texto: descripción de la ficha; si se da, la similitud TF-IDF se suma al
     puntaje con PESO_TEXTO.
@@ -387,28 +391,28 @@ def recomendar(q, oblig=(), pesos=None, metodo="distancia", orden="similitud", n
         raise ValueError("Escribe al menos una propiedad para buscar.")
     pesos = pesos or {}
     w = {k: PESOS_BASE.get(k, 1.0) * float(pesos.get(k, 1.0)) for k in q}
-    m = np.ones(len(f), bool)
-    for k in oblig:
-        if k in q:
-            m &= np.array([dentro(k, a, q[k]) is True for a in f[k]])
-    g = f[m]
-    if g.empty:
-        return {"demo": demo, "total": len(f), "descartadas": len(f), "items": [], "usadas": list(q)}
-    pos = np.flatnonzero(m)
-    d = distancia(f, g, q, w)
-    t = pd.DataFrame({"cos": coseno(q, pos, w), "dist": 1 / (1 + d), "d": d}, index=g.index)
+    filtros = [k for k in oblig if k in q]
+    falla = pd.DataFrame({k: [dentro(k, a, q[k]) is not True for a in f[k]] for k in filtros}, index=f.index, dtype=bool)
+    ok = ~falla.any(axis=1).to_numpy()
+    pos = np.arange(len(f))
+    d = distancia(f, f, q, w)
+    t = pd.DataFrame({"cos": coseno(q, pos, w), "dist": 1 / (1 + d), "d": d, "ok": ok}, index=f.index)
     t["txt"] = similitud_texto(texto, pos)
-    t["aj"] = [len([a for a in ajustes(g.loc[i], q) if a["estado"] == "ajuste"]) for i in g.index]
-    t["rk_cos"] = t["cos"].rank(ascending=False, method="first").astype(int)
-    t["rk_dist"] = t["dist"].rank(ascending=False, method="first").astype(int)
+    t["aj"] = [len([a for a in ajustes(f.loc[i], q) if a["estado"] == "ajuste"]) for i in f.index]
+    # Las que cumplen los candados van antes que las de relleno (los puntajes valen como mucho 1).
+    for rk, c in (("rk_cos", "cos"), ("rk_dist", "dist")):
+        t[rk] = (t[c] + 10 * t["ok"]).rank(ascending=False, method="first").astype(int)
     s = "cos" if metodo == "coseno" else "dist"
     if texto.strip():
         t["total"] = t[s] + PESO_TEXTO * t["txt"].fillna(0.0)
         s = "total"
     t = t.sort_values(["aj", s] if orden == "ajustes" else [s, "aj"], ascending=[True, False] if orden == "ajustes" else [False, True])
+    # Si los candados dejan menos de MINIMO grasas, se completa con las más cercanas que no los cumplen.
+    validas = t.index[t["ok"]][: max(MINIMO, n)]
+    relleno = t.index[~t["ok"]][: max(0, MINIMO - len(validas))]
     items = []
-    for i in t.index[: max(5, n)]:
-        r = g.loc[i]
+    for i in [*validas, *relleno]:
+        r = f.loc[i]
         items.append({
             "fila": int(i), "codigo": r["codigo"], "familia": r["familia"],
             "color": None if pd.isna(r["color"]) else str(r["color"]), "coseno": round(float(t.at[i, "cos"]), 4),
@@ -417,9 +421,11 @@ def recomendar(q, oblig=(), pesos=None, metodo="distancia", orden="similitud", n
             "texto": None if pd.isna(t.at[i, "txt"]) else round(float(t.at[i, "txt"]), 4),
             "total": round(float(t.at[i, "total"]), 4) if "total" in t else None,
             "ajustes": ajustes(r, q),
+            "incumple": [k for k in filtros if falla.at[i, k]],
             "valores": {k: (None if pd.isna(r[k]) else (float(r[k]) if k in NUM else str(r[k]))) for k in P},
         })
-    return {"demo": demo, "total": len(f), "descartadas": int(len(f) - len(g)), "items": items, "usadas": list(q)}
+    return {"demo": demo, "total": len(f), "descartadas": int((~ok).sum()), "relleno": len(relleno),
+            "items": items, "usadas": list(q)}
 
 
 @lru_cache(maxsize=1)

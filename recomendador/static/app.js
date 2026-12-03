@@ -427,8 +427,9 @@ function estante(reordenar) {
   const env = $("#estante-env");
   const ini = $("#inicio");
   ini.classList.remove("cargando", "sin");
+  const relleno = r.relleno ? ` Se agregan las <b>${r.relleno}</b> más cercanas que no cumplen el candado, para mostrar al menos 5.` : "";
   $("#meta").innerHTML = r.items.length
-    ? `<b>${r.total - r.descartadas}</b> de ${r.total} grasas pasan los filtros. Se comparan <b>${r.usadas.length}</b> propiedades.`
+    ? `<b>${r.total - r.descartadas}</b> de ${r.total} grasas pasan los filtros. Se comparan <b>${r.usadas.length}</b> propiedades.${relleno}`
     : `Ninguna de las ${r.total} grasas cumple lo obligatorio.`;
   if (!r.items.length) {
     env.hidden = true;
@@ -507,15 +508,17 @@ function tile(x, i) {
   const ant = st.prev[x.codigo];
   const dl = ant ? ant - (i + 1) : 0;
   const delta = dl ? `<span class="delta ${dl > 0 ? "sube" : "baja"}" title="${dl > 0 ? "Subió" : "Bajó"} ${Math.abs(dl)} ${Math.abs(dl) === 1 ? "lugar" : "lugares"}">${ico(dl > 0 ? "sube" : "baja")}${Math.abs(dl)}</span>` : "";
-  const cls = n === 0 ? "cero" : n <= 2 ? "pocos" : "muchos";
-  const aj = n === 0 ? `${ico("ok")}Cumple todo` : `${ico("llave")}${n} ${n === 1 ? "ajuste" : "ajustes"}`;
+  const cls = x.incumple.length ? "fuera" : n === 0 ? "cero" : n <= 2 ? "pocos" : "muchos";
+  const aj = x.incumple.length
+    ? `${ico("abierto")}No cumple: ${esc(x.incumple.map((k) => prop(k)?.etiqueta).join(", "))}`
+    : n === 0 ? `${ico("ok")}Cumple todo` : `${ico("llave")}${n} ${n === 1 ? "ajuste" : "ajustes"}`;
   const met = (st.metodo === "coseno" ? "coseno" : "similitud") + (x.total != null ? " + texto" : "");
   const sel = x.codigo === st.sel;
   return `<button class="tile${i === 0 ? " uno" : ""}" role="option" aria-selected="${sel}" tabindex="${sel ? 0 : -1}" data-cod="${esc(x.codigo)}" data-s="${s}" style="--c:${COLORES[x.color] || COLORES.Otro}">
 <div class="tile-top"><span class="rk">${i + 1}</span>${delta}${gota(x.color)}</div>
 <div class="tile-cuerpo"><span class="cod">${esc(x.codigo)}</span><span class="fam">${esc(x.familia)}</span>
 <div class="punt"><b>0.00</b><span>${met}</span></div><div class="medidor${st.metodo === "coseno" ? " cos" : ""}"><i></i></div>
-<span class="pill ${cls}">${aj}</span></div></button>`;
+<span class="pill ${cls}"${x.incumple.length ? ` title="${esc(aj.replace(/<[^>]+>/g, ""))}"` : ""}>${aj}</span></div></button>`;
 }
 
 function barra(m, de, a) {
