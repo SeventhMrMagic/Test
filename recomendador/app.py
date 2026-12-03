@@ -7,7 +7,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 
 app = Flask(__name__)
 
-COLS_TOP = ["Posición", "Código", "Familia", "Coseno", "Similitud distancia", "Ajustes"]
+COLS_TOP = ["Posición", "Código", "Familia", "Coseno", "Similitud distancia", "Texto", "Ajustes"]
 COLS_AJ = ["Código", "Propiedad", "Actual", "Pedido", "Unidad", "Estado"]
 
 
@@ -24,7 +24,7 @@ def formato(ws):
     for col in ws.columns:
         largo = max(len(str(c.value)) if c.value is not None else 0 for c in col)
         ws.column_dimensions[col[0].column_letter].width = min(max(largo + 3, 10), 60)
-        if col[0].value in ("Similitud distancia", "Coseno"):
+        if col[0].value in ("Similitud distancia", "Coseno", "Texto"):
             for c in col[1:]:
                 c.number_format = "0.000"
 
@@ -71,7 +71,7 @@ def pdf():
 def recomendar():
     b = request.get_json(force=True)
     r = motor.recomendar(b.get("valores", {}), b.get("obligatorias", []), b.get("pesos", {}),
-                         b.get("metodo", "coseno"), b.get("orden", "similitud"))
+                         b.get("metodo", "coseno"), b.get("orden", "similitud"), texto=b.get("texto", ""))
     if r["items"]:
         r["regresion"] = motor.estimar(r["items"][0], b.get("valores", {}))
     return jsonify(r)
@@ -87,10 +87,10 @@ def estimar():
 def excel():
     b = request.get_json(force=True)
     r = motor.recomendar(b.get("valores", {}), b.get("obligatorias", []), b.get("pesos", {}),
-                         b.get("metodo", "coseno"), b.get("orden", "similitud"))
+                         b.get("metodo", "coseno"), b.get("orden", "similitud"), texto=b.get("texto", ""))
     top = pd.DataFrame([{
         "Posición": i + 1, "Código": x["codigo"], "Familia": x["familia"],
-        "Similitud distancia": x["distancia"], "Coseno": x["coseno"],
+        "Similitud distancia": x["distancia"], "Coseno": x["coseno"], "Texto": x["texto"],
         "Ajustes": sum(a["estado"] == "ajuste" for a in x["ajustes"]),
     } for i, x in enumerate(r["items"])], columns=COLS_TOP)
     aj = pd.DataFrame([{"Código": x["codigo"], "Propiedad": a["etiqueta"], "Actual": a["actual"],

@@ -27,10 +27,11 @@ def resultados():
     filas, ajustes, gota = [], [], []
     for c in motor.consultas():
         items = top(c["valores"], "coseno")
-        for lugar, x in enumerate(items, 1):
+        texto = motor.similitud_texto(c["texto"], [x["fila"] for x in items])
+        for lugar, (x, s) in enumerate(zip(items, texto), 1):
             filas.append({
                 "Ficha": c["nombre"], "Lugar": lugar, "Código": x["codigo"], "Descripción": x["familia"],
-                "Coseno": x["coseno"], "Similitud distancia": x["distancia"],
+                "Coseno": x["coseno"], "Similitud distancia": x["distancia"], "Texto (opcional)": s,
                 "Ajustes": sum(a["estado"] == "ajuste" for a in x["ajustes"]),
             })
             ajustes += [{"Ficha": c["nombre"], "Código": x["codigo"], "Propiedad": a["etiqueta"],

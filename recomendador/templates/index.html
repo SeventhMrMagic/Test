@@ -110,6 +110,7 @@
               <button role="radio" aria-checked="false" data-orden="ajustes">Menos ajustes</button>
               <span class="seg-pista" aria-hidden="true"></span>
             </div>
+            <button type="button" class="btn-sec btn-texto" id="usar-texto" aria-pressed="false" title="Opcional: suma la similitud TF-IDF entre la descripción de la ficha y la de cada grasa">+ Texto</button>
             <button class="btn-sec" id="excel" disabled><span data-ico="bajar"></span>Exportar Excel</button>
           </div>
         </div>
@@ -320,6 +321,9 @@
             <span class="tol-r aj">Necesita ajuste</span>
           </div>
         </figure>
+
+        <h2>Similitud de texto (opcional)</h2>
+        <p>Con <b>+ Texto</b>, la descripción de la ficha se compara con el subtítulo, la descripción, los beneficios y las aplicaciones de cada grasa usando TF-IDF (scikit-learn) y similitud coseno. Se usan fragmentos de 4 y 5 letras para que «alimenticio» y «alimenticia» coincidan. El resultado se suma al puntaje con peso 0.15, así que solo desempata o ajusta el orden: las propiedades siguen mandando. Solo 51 grasas tienen descripción; las demás no reciben ese extra.</p>
 
         <h2>Regresión lineal multivariada</h2>
         <p>El punto de gota se modela con la temperatura máxima de servicio, la viscosidad a 40 °C, la penetración y la soldadura de cuatro bolas. Con los coeficientes se estima cuánto cambiaría el punto de gota de la grasa elegida si esas propiedades se llevaran a lo pedido. Indica la dirección del cambio; no sustituye la formulación en laboratorio.</p>

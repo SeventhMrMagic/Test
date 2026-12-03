@@ -43,7 +43,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
 const st = {
   props: [], opciones: {}, consultas: [], valores: {}, base: {}, oblig: new Set(), pesos: {},
-  metodo: "coseno", orden: "similitud", res: null, sel: null, prev: {}, cat: null, q: null,
+  metodo: "coseno", orden: "similitud", texto: "", usarTexto: false, res: null, sel: null, prev: {}, cat: null, q: null,
   orden_cat: { k: "pct", asc: true }, cubeta: "todas", cargada: false, nombre: "", sucio: false, vista: "recomendar",
 };
 
@@ -341,6 +341,7 @@ function cargar(vals, nota, nombre = "") {
     }
   }
   st.cargada = Object.keys(st.valores).length > 0;
+  st.texto = vals.texto || "";
   st.nombre = nombre;
   if (st.valores.nsf === "H1") st.oblig.add("nsf");
   form();
@@ -356,7 +357,7 @@ function limpiar() {
 }
 
 function cuerpo() {
-  return { valores: { ...st.valores }, obligatorias: [...st.oblig], pesos: { ...st.pesos }, metodo: st.metodo, orden: st.orden };
+  return { valores: { ...st.valores }, obligatorias: [...st.oblig], pesos: { ...st.pesos }, metodo: st.metodo, orden: st.orden, texto: st.usarTexto ? st.texto : "" };
 }
 
 /* ———————————————————— Búsqueda ———————————————————— */
@@ -416,7 +417,7 @@ function restaurarInicio() {
 }
 
 const nAj = (x) => x.ajustes.filter((a) => a.estado === "ajuste").length;
-const puntaje = (x) => (st.metodo === "coseno" ? x.coseno : x.distancia);
+const puntaje = (x) => x.total ?? (st.metodo === "coseno" ? x.coseno : x.distancia);
 
 function estante(reordenar) {
   const r = st.res;
@@ -506,7 +507,7 @@ function tile(x, i) {
   const delta = dl ? `<span class="delta ${dl > 0 ? "sube" : "baja"}" title="${dl > 0 ? "Subió" : "Bajó"} ${Math.abs(dl)} ${Math.abs(dl) === 1 ? "lugar" : "lugares"}">${ico(dl > 0 ? "sube" : "baja")}${Math.abs(dl)}</span>` : "";
   const cls = n === 0 ? "cero" : n <= 2 ? "pocos" : "muchos";
   const aj = n === 0 ? `${ico("ok")}Cumple todo` : `${ico("llave")}${n} ${n === 1 ? "ajuste" : "ajustes"}`;
-  const met = st.metodo === "coseno" ? "coseno" : "similitud";
+  const met = (st.metodo === "coseno" ? "coseno" : "similitud") + (x.total != null ? " + texto" : "");
   const sel = x.codigo === st.sel;
   return `<button class="tile${i === 0 ? " uno" : ""}" role="option" aria-selected="${sel}" tabindex="${sel ? 0 : -1}" data-cod="${esc(x.codigo)}" data-s="${s}" style="--c:${COLORES[x.color] || COLORES.Otro}">
 <div class="tile-top"><span class="rk">${i + 1}</span>${delta}${gota(x.color)}</div>
@@ -860,7 +861,7 @@ async function subir(f) {
     const v = await r.json();
     if (!r.ok) throw new Error(v.error);
     $("#consulta").value = "";
-    const n = Object.keys(v).length;
+    const n = Object.keys(v).filter((k) => k !== "texto").length;
     cargar(v, n ? `${n} valores extraídos de ${esc(f.name)}. Revísalos antes de buscar.` : `No se reconocieron valores en ${esc(f.name)}. Escríbelos a mano.`, f.name);
     aviso(n ? `${n} valores extraídos del PDF.` : "El PDF no trae valores reconocibles.", !n);
   } catch (e) { aviso(e.message || "No se pudo leer el PDF.", true); }
@@ -1037,7 +1038,7 @@ function fichaGuardada(id, ya = false) {
   $("#consulta").value = c ? String(c.id) : "";
   if (c) {
     const n = Object.values(c.valores).filter((v) => v !== null && v !== undefined && v !== "").length;
-    cargar(c.valores, `${n} propiedades de ${esc(c.fuente || c.nombre)}`, c.nombre);
+    cargar({ ...c.valores, texto: c.texto }, `${n} propiedades de ${esc(c.fuente || c.nombre)}`, c.nombre);
   } else {
     cargar({}, "");
   }
@@ -1262,6 +1263,12 @@ segmento($(".lado .seg"), "origen", (o) => $$(".origen").forEach((p) => { p.hidd
 segmento($(".seg-metodo"), "metodo", (m) => {
   st.metodo = m;
   document.body.dataset.metodo = m;
+  if (st.res?.items.length) buscar(true);
+});
+$("#usar-texto").addEventListener("click", (e) => {
+  st.usarTexto = !st.usarTexto;
+  e.currentTarget.setAttribute("aria-pressed", String(st.usarTexto));
+  if (st.usarTexto && !st.texto) aviso("Esta ficha no trae descripción; el texto no cambia el orden.");
   if (st.res?.items.length) buscar(true);
 });
 segmento($$(".ctrl .seg")[1], "orden", (o) => { st.orden = o; if (st.res?.items.length) buscar(true); });
