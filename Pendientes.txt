@@ -1,0 +1,4 @@
+- Programar el backend [Julio esta intentando encargarse de eso]
+- Programar el front end [Caro y Jessica se encargan de ello]
+- Limpiar la base de datos? (Julio solo hecho un vistazo al trabajo, por lo que vio no necesita limpieza pero estar al pendiente si luego encuentra problemas de limpieza)
+- Ir desarrollando el paper
