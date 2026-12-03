@@ -72,7 +72,7 @@ def pdf():
 def recomendar():
     b = request.get_json(force=True)
     r = motor.recomendar(b.get("valores", {}), b.get("obligatorias", []), b.get("pesos", {}),
-                         b.get("metodo", "coseno"), b.get("orden", "similitud"), texto=b.get("texto", ""))
+                         b.get("metodo", "distancia"), b.get("orden", "similitud"), texto=b.get("texto", ""))
     if r["items"]:
         r["regresion"] = motor.estimar(r["items"][0], b.get("valores", {}))
     return jsonify(r)
@@ -88,7 +88,7 @@ def estimar():
 def excel():
     b = request.get_json(force=True)
     r = motor.recomendar(b.get("valores", {}), b.get("obligatorias", []), b.get("pesos", {}),
-                         b.get("metodo", "coseno"), b.get("orden", "similitud"), texto=b.get("texto", ""))
+                         b.get("metodo", "distancia"), b.get("orden", "similitud"), texto=b.get("texto", ""))
     top = pd.DataFrame([{
         "Posición": i + 1, "Código": x["codigo"], "Familia": x["familia"],
         "Similitud distancia": x["distancia"], "Coseno": x["coseno"], "Texto": x["texto"],

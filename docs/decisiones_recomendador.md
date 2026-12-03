@@ -13,6 +13,7 @@ Registro de los cambios al motor de `recomendador/` (diciembre 2026), por qué s
 | 5 | Viscosidad en escala logarítmica | Lineal | log10 | `motor.LOGARITMICAS`, `motor.escala` |
 | 6 | Propiedad sin dato en la distancia | Se imputaba la media (z = 0) | Cuenta como 1 desviación estándar | `motor.FALTANTE`, `motor.distancia` |
 | 7 | Definición de "relevante" en Precisión@5 | Mismo espesante, NLGI ±1, v40 ±10 % | NLGI ±1, v40 ±10 % (el espesante ya es filtro); se agrega la variante con el grado ISO VG vecino | `reporte.relevante` |
+| 8 | Método por defecto | Coseno | Distancia; el coseno sigue disponible | `motor.recomendar`, `app.py`, `app.js`, `index.html`, hoja Top 5 de `reporte.py` |
 
 El peso que el usuario elige en la interfaz (×1 a ×3) multiplica al peso base.
 
@@ -38,6 +39,8 @@ El peso que el usuario elige en la interfaz (×1 a ×3) multiplica al peso base.
    | Media (antes) | 0.43 | 0.94 | 0.74 |
    | 0.5 desviaciones | 0.55 | 0.94 | 0.75 |
    | 1 desviación (ahora) | 0.62 | 0.94 | 0.76 |
+
+8. **Distancia por defecto.** Con los cambios anteriores, la distancia da 0.62 de Precisión@5 contra 0.23 del coseno (0.86 contra 0.46 con el grado vecino), y la recuperación es igual o mejor. El coseno queda como segunda opinión en la interfaz.
 
 ## Métricas
 

@@ -373,7 +373,7 @@ def similitud_texto(texto, pos):
     return [float(v) if tiene[p] else None for v, p in zip(s, pos)]
 
 
-def recomendar(q, oblig=(), pesos=None, metodo="coseno", orden="similitud", n=10, texto=""):
+def recomendar(q, oblig=(), pesos=None, metodo="distancia", orden="similitud", n=10, texto=""):
     """Ordena las grasas del catálogo por parecido con la consulta q.
 
     oblig: propiedades que funcionan como filtro. pesos: multiplicador que elige

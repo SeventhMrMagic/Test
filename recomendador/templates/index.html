@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23C8102E'/%3E%3Cpath fill='white' d='M16 5s-7 8.6-7 14.2a7 7 0 0 0 14 0C23 13.6 16 5 16 5Z'/%3E%3C/svg%3E">
 </head>
-<body data-metodo="coseno">
+<body data-metodo="distancia">
   <div class="ambiente" aria-hidden="true">
     <i class="luz luz-r"></i>
     <i class="luz luz-a"></i>
@@ -105,8 +105,8 @@
           </div>
           <div class="ctrl" id="ctrl">
             <div class="seg seg-metodo" role="radiogroup" aria-label="Método de similitud">
-              <button role="radio" aria-checked="true" data-metodo="coseno"><i class="punto-m c"></i>Coseno</button>
-              <button role="radio" aria-checked="false" data-metodo="distancia"><i class="punto-m d"></i>Distancia</button>
+              <button role="radio" aria-checked="true" data-metodo="distancia"><i class="punto-m d"></i>Distancia</button>
+              <button role="radio" aria-checked="false" data-metodo="coseno"><i class="punto-m c"></i>Coseno</button>
               <span class="seg-pista" aria-hidden="true"></span>
             </div>
             <div class="seg" role="radiogroup" aria-label="Orden">
@@ -272,14 +272,14 @@
 
         <div class="metodos">
           <section class="mcard m-dist">
-            <div class="mcard-cab"><i class="punto-m d"></i><h2>Distancia estandarizada</h2></div>
+            <div class="mcard-cab"><i class="punto-m d"></i><h2>Distancia estandarizada</h2><span class="etq">Por defecto</span></div>
             <p class="formula"><span><i>d</i> = <span class="raiz"><svg viewBox="0 0 10 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 19 3 17 6.2 29 10 .6"/></svg><span class="rad">Σ <i>w</i><sub>i</sub>(<i>z</i><sub>i</sub> − <i>q</i><sub>i</sub>)² ⁄ Σ <i>w</i><sub>i</sub></span></span></span><span>similitud = 1 ⁄ (1 + <i>d</i>)</span></p>
             <p>Mide qué tan <b>cerca</b> está cada grasa del requisito. 1 es coincidencia exacta; 0.5 significa que cada propiedad está, en promedio, a una desviación estándar. Las categorías suman 1 cuando no coinciden, y una propiedad sin dato cuenta como una desviación.</p>
           </section>
           <section class="mcard m-cos">
-            <div class="mcard-cab"><i class="punto-m c"></i><h2>Similitud coseno</h2><span class="etq">Por defecto</span></div>
+            <div class="mcard-cab"><i class="punto-m c"></i><h2>Similitud coseno</h2></div>
             <p class="formula"><span>cos <i>θ</i> = (<i>p</i> · <i>q</i>) ⁄ (‖<i>p</i>‖ ‖<i>q</i>‖)</span><span>de −1 a 1</span></p>
-            <p>Mide la <b>dirección</b> de los vectores: numéricas como puntaje z y categorías en one-hot (scikit-learn). Al centrar en la media compara si la grasa se desvía del promedio hacia el mismo lado que la ficha. Una grasa con todo al doble de lo pedido aún puede dar 1, por eso se muestra también la distancia.</p>
+            <p>Mide la <b>dirección</b> de los vectores: numéricas como puntaje z y categorías en one-hot (scikit-learn). Al centrar en la media compara si la grasa se desvía del promedio hacia el mismo lado que la ficha. Una grasa con todo al doble de lo pedido aún puede dar 1, y una sin datos queda en el origen sin castigo; por eso ordena peor que la distancia y se muestra como segunda opinión.</p>
           </section>
         </div>
 

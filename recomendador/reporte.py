@@ -27,7 +27,7 @@ def resultados():
     """Top 5 por coseno, ajustes y punto de gota estimado para cada ficha de la competencia."""
     filas, ajustes, gota = [], [], []
     for c in motor.consultas():
-        items = top(c["valores"], "coseno")
+        items = top(c["valores"], "distancia")
         texto = motor.similitud_texto(c["texto"], [x["fila"] for x in items])
         for lugar, (x, s) in enumerate(zip(items, texto), 1):
             filas.append({
