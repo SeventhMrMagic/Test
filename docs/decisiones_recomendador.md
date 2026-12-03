@@ -15,6 +15,8 @@ Registro de los cambios al motor de `recomendador/` (diciembre 2026), por qué s
 | 7 | Definición de "relevante" en Precisión@5 | Mismo espesante, NLGI ±1, v40 ±10 % | NLGI ±1, v40 ±10 % (el espesante ya es filtro); se agrega la variante con el grado ISO VG vecino | `reporte.relevante` |
 | 8 | Método por defecto | Coseno | Distancia; el coseno sigue disponible | `motor.recomendar`, `app.py`, `app.js`, `index.html`, hoja Top 5 de `reporte.py` |
 | 9 | Mínimo de 5 recomendaciones | Si los candados dejaban menos de 5, se mostraban menos (o ninguna) | Se completa hasta 5 con las más cercanas que no cumplen, marcadas con lo que incumplen | `motor.MINIMO`, `motor.recomendar` (`incumple`, `relleno`), tarjetas y columna "No cumple" del Excel |
+| 10 | Valores imposibles | Se usaban tal cual (7 grasas de bentonita con temperatura máxima de 1000 a 1400 °C) | Fuera de `RANGOS` cuentan como faltante en el catálogo; en una consulta se rechazan con un mensaje | `motor.RANGOS`, `motor.catalogo`, `motor.limpio` |
+| 11 | Estimación del punto de gota | Llevaba a lo pedido todas las propiedades distintas, aunque ya cumplieran | Solo cambia las que no cumplen | `motor.estimar` |
 
 El peso que el usuario elige en la interfaz (×1 a ×3) multiplica al peso base.
 
@@ -43,6 +45,8 @@ El peso que el usuario elige en la interfaz (×1 a ×3) multiplica al peso base.
 
 8. **Distancia por defecto.** Con los cambios anteriores, la distancia daba 0.62 de Precisión@5 contra 0.23 del coseno (0.86 contra 0.46 con el grado vecino), antes del relleno, y la recuperación es igual o mejor. El coseno queda como segunda opinión en la interfaz.
 9. **Mínimo de 5.** El reto pide al menos 5 recomendaciones, pero el catálogo tiene solo 3 grasas de sulfonato de calcio H1 y 1 de complejo de aluminio H1. Las grasas que cumplen los candados siempre van primero; el relleno solo aparece cuando faltan y la tarjeta dice qué candado no cumple (por ejemplo, "No cumple: NSF"), para que el vendedor no lo ofrezca sin revisar.
+10. **Valores imposibles.** Siete grasas de bentonita traen 1000, 1200 y 1400 °C de temperatura máxima, probablemente 100, 120 y 140 escritos ×10. Con ellas la desviación estándar de la temperatura máxima era 171 °C en vez de 28, así que esa propiedad casi no contaba para ninguna grasa. No se corrige el valor (no sabemos el real); se trata como faltante. Los rangos son los mismos que usa el lector de PDF. Conviene corregir el dato en la limpieza.
+11. **Estimación del punto de gota.** Para una grasa con 190 °C cuando se pide un mínimo de 180, la estimación la bajaba a 180 y restaba punto de gota. Ahora solo se ajustan las propiedades que la grasa no cumple, las mismas de la lista de ajustes.
 
 ## Métricas
 
@@ -50,17 +54,17 @@ Salida de `uv run python recomendador/reporte.py`.
 
 | Métrica | Antes, coseno | Antes, distancia | Ahora, coseno | Ahora, distancia |
 |---|---|---|---|---|
-| Recuperación lugar 1 | — | — | 0.934 | 0.938 |
+| Recuperación lugar 1 | — | — | 0.946 | 0.950 |
 | Recuperación top 5 | — | — | 1.000 | 1.000 |
-| Recuperación lugar 1 (difícil) | — | — | 0.752 | 0.764 |
-| Recuperación top 5 (difícil) | — | — | 0.979 | 0.992 |
-| Precisión@5 (mismo ISO VG) | 0.13 | 0.14 | 0.214 | 0.600 |
-| Precisión@5 (ISO VG vecino) | — | — | 0.457 | 0.843 |
-| Concordancia coseno-distancia | 0.71 | | 0.357 | |
+| Recuperación lugar 1 (difícil) | — | — | 0.723 | 0.736 |
+| Recuperación top 5 (difícil) | — | — | 0.992 | 0.996 |
+| Precisión@5 (mismo ISO VG) | 0.13 | 0.14 | 0.200 | 0.529 |
+| Precisión@5 (ISO VG vecino) | — | — | 0.457 | 0.829 |
+| Concordancia coseno-distancia | 0.71 | | 0.300 | |
 | Reproducible | 1 | | 1 | |
-| R² ajustado regresión (punto de gota) | 0.489 | | 0.489 | |
+| R² ajustado regresión (punto de gota) | 0.489 | | 0.519 | |
 
-"Ahora" incluye el relleno hasta 5 (cambio 9): ANDEROL se mide sobre 5 grasas, 2 de relleno, y por eso la precisión baja un poco respecto a la que se cita en el punto 8. "Antes" es el motor sin pesos base, sin filtro de espesante y en escala lineal. La recuperación difícil se agregó después, por eso no tiene valor previo.
+"Ahora" incluye los cambios 9 y 10. Con el relleno, ANDEROL se mide sobre 5 grasas, 2 de ellas sin H1 (0.62 → 0.60). Al quitar las temperaturas imposibles, la temperatura máxima vuelve a pesar en la distancia y compite con la viscosidad, que es lo único que mide la precisión (0.60 → 0.53). La regresión mejora porque esos 7 valores ya no la distorsionan. "Antes" es el motor sin pesos base, sin filtro de espesante y en escala lineal. La recuperación difícil se agregó después, por eso no tiene valor previo.
 
 ### Lectura de los números
 
@@ -71,7 +75,7 @@ Salida de `uv run python recomendador/reporte.py`.
 
   Por eso se reporta también la precisión que admite el grado vecino.
 - **El coseno queda muy por debajo de la distancia.** El coseno compara la dirección del vector y no la magnitud. Una grasa sin datos queda en el origen y no se penaliza, y dos grasas con el mismo patrón pero distinta escala se ven iguales. Se probó un coseno que solo usa las propiedades que ambas grasas tienen: llegó a 0.22, sin mejora real.
-- **La concordancia bajó de 0.63 a 0.34.** La causa es el cambio 6, que solo afecta a la distancia. Los dos métodos ahora ordenan distinto las grasas con datos incompletos.
+- **La concordancia bajó de 0.63 a 0.30.** La causa principal es el cambio 6, que solo afecta a la distancia. Los dos métodos ahora ordenan distinto las grasas con datos incompletos.
 
 ## Fuentes
 

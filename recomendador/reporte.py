@@ -59,7 +59,7 @@ def recuperacion(metodo, ocultas=OCULTAS, ruido=RUIDO, semilla=0):
     for i in f.index:
         q = {k: f.at[i, k] for k in motor.P if not pd.isna(f.at[i, k])}
         quitar = set(rng.choice(list(q), size=int(len(q) * ocultas), replace=False))
-        q = {k: v * (1 + rng.uniform(-ruido, ruido)) if k in CONTINUAS else v
+        q = {k: float(np.clip(v * (1 + rng.uniform(-ruido, ruido)), *motor.RANGOS[k])) if k in CONTINUAS else v
              for k, v in q.items() if k not in quitar}
         aciertos = set(f.index[firma == firma[i]])
         filas = [x["fila"] for x in top(q, metodo)]

@@ -15,15 +15,9 @@ import re
 import unicodedata
 
 import pdfplumber
-from motor import NLGI, cat, num
+from motor import NLGI, RANGOS, cat, num
 
 KGF_POR_N = 1 / 9.80665
-
-# Valores fuera de estos rangos no son mediciones de una grasa y se ignoran.
-RANGOS = {
-    "nlgi": (-2, 6), "pen": (85, 475), "gota": (80, 400), "tmax": (40, 300), "tmin": (-80, 20),
-    "v40": (2, 10000), "sold": (50, 1200), "desg": (0.1, 1.5), "timken": (5, 100), "lavado": (0, 100),
-}
 
 # Propiedad, etiqueta que debe aparecer y etiqueta que la descarta (texto sin acentos).
 ETIQUETAS = [
