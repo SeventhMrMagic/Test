@@ -274,7 +274,7 @@
           <section class="mcard m-dist">
             <div class="mcard-cab"><i class="punto-m d"></i><h2>Distancia estandarizada</h2></div>
             <p class="formula"><span><i>d</i> = <span class="raiz"><svg viewBox="0 0 10 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 19 3 17 6.2 29 10 .6"/></svg><span class="rad">Σ <i>w</i><sub>i</sub>(<i>z</i><sub>i</sub> − <i>q</i><sub>i</sub>)² ⁄ Σ <i>w</i><sub>i</sub></span></span></span><span>similitud = 1 ⁄ (1 + <i>d</i>)</span></p>
-            <p>Mide qué tan <b>cerca</b> está cada grasa del requisito. 1 es coincidencia exacta; 0.5 significa que cada propiedad está, en promedio, a una desviación estándar. Las categorías suman 1 cuando no coinciden.</p>
+            <p>Mide qué tan <b>cerca</b> está cada grasa del requisito. 1 es coincidencia exacta; 0.5 significa que cada propiedad está, en promedio, a una desviación estándar. Las categorías suman 1 cuando no coinciden, y una propiedad sin dato cuenta como una desviación.</p>
           </section>
           <section class="mcard m-cos">
             <div class="mcard-cab"><i class="punto-m c"></i><h2>Similitud coseno</h2><span class="etq">Por defecto</span></div>
@@ -304,7 +304,9 @@
         </section>
 
         <h2>Antes de medir</h2>
-        <p>Cada propiedad se estandariza con la media y la desviación del catálogo completo, <i>z = (x − μ) / σ</i>, y solo cuentan las propiedades que trae la ficha. Las que marcas con candado son filtros: la grasa que no las cumple, o no tiene el dato, se descarta.</p>
+        <p>Cada propiedad se estandariza con la media y la desviación del catálogo completo, <i>z = (x − μ) / σ</i>, y solo cuentan las propiedades que trae la ficha. La viscosidad se compara en escala logarítmica, porque los grados ISO VG crecen ~1.5 veces de uno a otro.</p>
+        <p>Cada propiedad tiene un peso base que multiplica al que eliges: la viscosidad del aceite base pesa 4, por ser el primer criterio al elegir una grasa, y NLGI y penetración pesan 0.5 cada una, porque miden la misma consistencia. Las demás pesan 1.</p>
+        <p>Las propiedades con candado son filtros: la grasa que no las cumple, o no tiene el dato, se descarta. El espesante y el grado H1 se fijan solos al cargar una ficha, porque mezclar espesantes incompatibles daña la grasa.</p>
 
         <h2>Ajustes</h2>
         <p>Una propiedad numérica necesita ajuste si se aleja más de ±10 % de lo pedido. En los límites, pasarse en la dirección segura no cuenta: un punto de gota más alto o un desgaste menor cumplen. NLGI y categorías deben coincidir exactamente.</p>

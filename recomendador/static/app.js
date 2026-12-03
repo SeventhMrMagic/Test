@@ -344,6 +344,8 @@ function cargar(vals, nota, nombre = "") {
   st.texto = vals.texto || "";
   st.nombre = nombre;
   if (st.valores.nsf === "H1") st.oblig.add("nsf");
+  // Un espesante incompatible descarta la grasa; solo se fija si el catálogo lo tiene.
+  if ((st.opciones.esp || []).includes(st.valores.esp)) st.oblig.add("esp");
   form();
   $("#origen-nota").innerHTML = nota ? `${ico("ok")}<span>${nota}</span>` : "";
   miga();
