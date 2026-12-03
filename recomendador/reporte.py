@@ -19,7 +19,8 @@ CONTINUAS = ["pen", "gota", "tmax", "tmin", "v40", "sold", "desg", "timken", "la
 
 
 def top(q, metodo):
-    return motor.recomendar(q, metodo=metodo, n=K)["items"][:K]
+    """Top 5 con los mismos filtros por defecto que la interfaz."""
+    return motor.recomendar(q, oblig=motor.obligatorias(q), metodo=metodo, n=K)["items"][:K]
 
 
 def resultados():
@@ -43,12 +44,12 @@ def resultados():
     return pd.DataFrame(filas), pd.DataFrame(ajustes), pd.DataFrame(gota)
 
 
-def recuperacion(metodo, semilla=0):
+def recuperacion(metodo, ocultas=OCULTAS, ruido=RUIDO, semilla=0):
     """Fracción de grasas que el recomendador encuentra en el lugar 1 y en el top 5.
 
-    Cada grasa del catálogo se usa como consulta, sin el 30 % de sus propiedades y
-    con ±5 % de ruido en las numéricas, como una ficha real incompleta. Las grasas
-    con especificaciones idénticas cuentan como acierto.
+    Cada grasa del catálogo se usa como consulta, sin una parte de sus propiedades
+    y con ruido en las numéricas, como una ficha real incompleta. Las grasas con
+    especificaciones idénticas cuentan como acierto.
     """
     f, _ = motor.catalogo()
     rng = np.random.default_rng(semilla)
@@ -56,8 +57,8 @@ def recuperacion(metodo, semilla=0):
     en1 = en5 = 0
     for i in f.index:
         q = {k: f.at[i, k] for k in motor.P if not pd.isna(f.at[i, k])}
-        quitar = set(rng.choice(list(q), size=int(len(q) * OCULTAS), replace=False))
-        q = {k: v * (1 + rng.uniform(-RUIDO, RUIDO)) if k in CONTINUAS else v
+        quitar = set(rng.choice(list(q), size=int(len(q) * ocultas), replace=False))
+        q = {k: v * (1 + rng.uniform(-ruido, ruido)) if k in CONTINUAS else v
              for k, v in q.items() if k not in quitar}
         aciertos = set(f.index[firma == firma[i]])
         filas = [x["fila"] for x in top(q, metodo)]
@@ -66,17 +67,22 @@ def recuperacion(metodo, semilla=0):
     return en1 / len(f), en5 / len(f)
 
 
-def relevante(x, q):
-    """Grasa con el mismo espesante y NLGI a un grado o menos de la ficha."""
+def relevante(x, q, factor=1 + motor.TOL):
+    """Grasa con NLGI a un grado o menos y viscosidad del aceite base dentro de factor.
+
+    factor 1.1 es el mismo grado ISO VG (±10 %); 1.6 admite el grado vecino, porque
+    cada grado es ~1.5 veces el anterior. El espesante no cuenta aquí: es filtro
+    obligatorio, así que siempre coincide.
+    """
     v = x["valores"]
-    if q.get("esp") and v["esp"] != q["esp"]:
+    if q.get("nlgi") is not None and v["nlgi"] is not None and abs(v["nlgi"] - q["nlgi"]) > 1:
         return False
-    return q.get("nlgi") is None or v["nlgi"] is None or abs(v["nlgi"] - q["nlgi"]) <= 1
+    return q.get("v40") is None or v["v40"] is None or 1 / factor <= v["v40"] / q["v40"] <= factor
 
 
-def precision(metodo):
+def precision(metodo, factor=1 + motor.TOL):
     """Precisión@5 promedio en las fichas de la competencia según relevante()."""
-    p = [np.mean([relevante(x, c["valores"]) for x in top(c["valores"], metodo)]) for c in motor.consultas()]
+    p = [np.mean([relevante(x, c["valores"], factor) for x in top(c["valores"], metodo)]) for c in motor.consultas()]
     return float(np.mean(p))
 
 
@@ -97,15 +103,23 @@ def reproducible():
 
 def evaluacion():
     rec = {m: recuperacion(m) for m in METODOS}
+    dif = {m: recuperacion(m, ocultas=0.5, ruido=0.10) for m in METODOS}
     pre = {m: precision(m) for m in METODOS}
+    vecino = {m: precision(m, factor=1.6) for m in METODOS}
     reg = motor.modelo()
     return pd.DataFrame([
         {"Métrica": "Recuperación lugar 1", "Coseno": rec["coseno"][0], "Distancia": rec["distancia"][0],
-         "Qué mide": "Grasa buscada con ficha incompleta y ruido, encontrada en el lugar 1"},
+         "Qué mide": "Grasa buscada sin 30 % de sus datos y ±5 % de ruido, encontrada en el lugar 1"},
         {"Métrica": "Recuperación top 5", "Coseno": rec["coseno"][1], "Distancia": rec["distancia"][1],
          "Qué mide": "La misma prueba, encontrada en el top 5"},
+        {"Métrica": "Recuperación lugar 1 (difícil)", "Coseno": dif["coseno"][0], "Distancia": dif["distancia"][0],
+         "Qué mide": "Sin 50 % de sus datos y ±10 % de ruido"},
+        {"Métrica": "Recuperación top 5 (difícil)", "Coseno": dif["coseno"][1], "Distancia": dif["distancia"][1],
+         "Qué mide": "La misma prueba difícil, en el top 5"},
         {"Métrica": "Precisión@5 competencia", "Coseno": pre["coseno"], "Distancia": pre["distancia"],
-         "Qué mide": "Top 5 con el mismo espesante y NLGI a un grado o menos de la ficha"},
+         "Qué mide": "Top 5 con NLGI a un grado o menos y el mismo grado ISO VG (±10 %)"},
+        {"Métrica": "Precisión@5 (ISO VG vecino)", "Coseno": vecino["coseno"], "Distancia": vecino["distancia"],
+         "Qué mide": "Igual, pero admite el grado ISO VG de al lado"},
         {"Métrica": "Concordancia coseno-distancia", "Coseno": concordancia(), "Distancia": None,
          "Qué mide": "Grasas en común entre ambos top 5"},
         {"Métrica": "Reproducible", "Coseno": float(reproducible()), "Distancia": None,

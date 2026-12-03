@@ -31,7 +31,7 @@ PROPS = [
     ("desg", "Desgaste 4 bolas", ["desgaste_4bolas_mm", "Desgaste_Cuatro_Bolas_mm"], "mm", "num", -1, "Extrema presión"),
     ("timken", "Carga Timken OK", ["carga_timken_lb", "Carga_Timken_Ok_lb"], "lb", "num", 1, "Extrema presión"),
     ("lavado", "Lavado por agua 80 °C", ["lavado_agua_80c_pct", "Resistencia_al_Lavado_por_Agua_a_80°C_%"], "%", "num", -1, "Extrema presión"),
-    ("esp", "Espesante", ["espesante", "Espesante"], "", "cat", None, "Composición"),
+    ("esp", "Espesante", ["espesante_detalle", "espesante", "Espesante"], "", "cat", None, "Composición"),
     ("base", "Aceite base", ["aceite_base", "Aceite_Base"], "", "cat", None, "Composición"),
     ("nsf", "Grado alimenticio (NSF H1)", ["grado_alimenticio", "Registro_NSF"], "", "cat", None, "Composición"),
     ("color", "Color", ["color", "Color"], "", "cat", None, "Composición"),
@@ -41,13 +41,24 @@ NUM = [p[0] for p in PROPS if p[4] != "cat"]
 TOL = 0.10
 NLGI = {"000": -2, "00": -1}
 
+# Peso base de cada propiedad; el peso que elige el usuario lo multiplica.
+# La viscosidad es la propiedad más importante al elegir una grasa (con ×2 las
+# propiedades de desempeño aún la superaban), y NLGI y penetración miden lo mismo
+# (r = -0.98), así que cada una cuenta la mitad. Ver docs/decisiones_recomendador.md.
+PESOS_BASE = {"v40": 4.0, "nlgi": 0.5, "pen": 0.5}
+# Cada grado ISO VG es ~1.5 veces el anterior (22, 32, 46, 68…): la viscosidad se
+# compara en escala logarítmica, o 220 y 400 cSt casi no se distinguirían.
+LOGARITMICAS = ("v40",)
+# Diferencia al cuadrado que se asigna en la distancia a una propiedad sin dato.
+FALTANTE = 1.0
+
 # Similitud de texto (opcional): se suma al puntaje con este peso.
 COLUMNAS_TEXTO = ["subtitulo", "descripcion", "beneficios", "aplicaciones"]
 PESO_TEXTO = 0.15
 
 # Mismo vocabulario que scripts/esquema.py, para que PDF, demo y base limpia coincidan.
 ESPESANTES = [
-    ("sulfonat", "complejo sulfonato de calcio"), ("alumin", "poliurea"), ("poliure", "poliurea"),
+    ("sulfonat", "complejo sulfonato de calcio"), ("alumin", "complejo de aluminio"), ("poliure", "poliurea"),
     ("polyure", "poliurea"), ("bentonit", "bentonita"), ("arcilla", "bentonita"), ("clay", "bentonita"),
     ("litio", "complejo de litio"), ("lithium", "complejo de litio"),
     ("sílica", "sílica"), ("silica", "sílica"),
@@ -240,10 +251,19 @@ def limpio(q):
     return out
 
 
+def escala(x):
+    """Numéricas como float, con la viscosidad en log10 (ISO VG es una serie geométrica)."""
+    x = x.astype(float)
+    for k in LOGARITMICAS:
+        if k in x:
+            x[k] = np.log10(x[k].where(x[k] > 0))
+    return x
+
+
 def tabla_sklearn(x, nk, ck):
     """Numéricas como float y categóricas como object con NaN, como espera SimpleImputer."""
     x = x[nk + ck].copy()
-    x[nk] = x[nk].astype(float)
+    x[nk] = escala(x[nk])
     for k in ck:
         x[k] = x[k].astype(object).where(x[k].notna(), np.nan)
     return x
@@ -304,17 +324,28 @@ def distancia(f, g, q, w):
     sq = np.zeros(len(g))
     wt = sum(w.get(k, 1.0) for k in q) or 1.0
     if kn:
-        todo = f[kn].astype(float).to_numpy()
+        todo = escala(f[kn]).to_numpy()
         mu = np.nanmean(todo, axis=0)
         sd = np.nanstd(todo, axis=0)
         sd[~(sd > 0)] = 1.0
-        z = np.nan_to_num((g[kn].astype(float).to_numpy() - mu) / sd)
-        zq = (np.array([q[k] for k in kn]) - mu) / sd
-        r = np.sqrt([w.get(k, 1.0) for k in kn])
-        sq += (((z - zq) * r) ** 2).sum(axis=1)
+        z = (escala(g[kn]).to_numpy() - mu) / sd
+        zq = (escala(pd.DataFrame([{k: q[k] for k in kn}])).to_numpy()[0] - mu) / sd
+        # Sin dato cuenta como una desviación estándar de diferencia, igual que una
+        # categoría distinta cuenta 1. Tratarlo como la media castigaba a las grasas
+        # sin dato cuando la ficha pedía un valor alejado del promedio.
+        dif = np.where(np.isnan(z), FALTANTE, (z - zq) ** 2)
+        sq += (dif * np.array([w.get(k, 1.0) for k in kn])).sum(axis=1)
     for k in kc:
         sq += w.get(k, 1.0) * (g[k].to_numpy() != q[k]).astype(float)
     return np.sqrt(sq / wt)
+
+
+def obligatorias(q):
+    """Filtros por defecto, los mismos que fija la interfaz: espesante si el catálogo lo tiene, y H1."""
+    f, _ = catalogo()
+    q = limpio(q)
+    out = ["esp"] if q.get("esp") in set(f["esp"].dropna()) else []
+    return out + (["nsf"] if q.get("nsf") == "H1" else [])
 
 
 @lru_cache(maxsize=1)
@@ -345,15 +376,17 @@ def similitud_texto(texto, pos):
 def recomendar(q, oblig=(), pesos=None, metodo="coseno", orden="similitud", n=10, texto=""):
     """Ordena las grasas del catálogo por parecido con la consulta q.
 
-    oblig: propiedades que funcionan como filtro. pesos: importancia de cada
-    propiedad (1 por defecto). metodo: "coseno" o "distancia". texto: descripción
-    de la ficha; si se da, la similitud TF-IDF se suma al puntaje con PESO_TEXTO.
+    oblig: propiedades que funcionan como filtro. pesos: multiplicador que elige
+    el usuario sobre PESOS_BASE (1 por defecto). metodo: "coseno" o "distancia".
+    texto: descripción de la ficha; si se da, la similitud TF-IDF se suma al
+    puntaje con PESO_TEXTO.
     """
     f, demo = catalogo()
     q = limpio(q)
     if not q:
         raise ValueError("Escribe al menos una propiedad para buscar.")
-    w = {k: float(v) for k, v in (pesos or {}).items() if k in q}
+    pesos = pesos or {}
+    w = {k: PESOS_BASE.get(k, 1.0) * float(pesos.get(k, 1.0)) for k in q}
     m = np.ones(len(f), bool)
     for k in oblig:
         if k in q:
