@@ -8,7 +8,8 @@ from openpyxl.styles import Alignment, Font, PatternFill
 
 app = Flask(__name__)
 
-COLS_TOP = ["Posición", "Código", "Familia", "Coseno", "Similitud distancia", "Texto", "Ajustes"]
+COLS_TOP = ["Posición", "Código", "Familia", "Similitud distancia", "Coseno", "Texto", "Ajustes", "No cumple"]
+ETIQUETAS = {p[0]: p[1] for p in motor.PROPS}
 COLS_AJ = ["Código", "Propiedad", "Actual", "Pedido", "Unidad", "Estado"]
 
 
@@ -93,6 +94,7 @@ def excel():
         "Posición": i + 1, "Código": x["codigo"], "Familia": x["familia"],
         "Similitud distancia": x["distancia"], "Coseno": x["coseno"], "Texto": x["texto"],
         "Ajustes": sum(a["estado"] == "ajuste" for a in x["ajustes"]),
+        "No cumple": ", ".join(ETIQUETAS[k] for k in x["incumple"]),
     } for i, x in enumerate(r["items"])], columns=COLS_TOP)
     aj = pd.DataFrame([{"Código": x["codigo"], "Propiedad": a["etiqueta"], "Actual": a["actual"],
                         "Pedido": a["pedido"], "Unidad": a["unidad"], "Estado": a["estado"]}

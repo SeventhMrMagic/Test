@@ -14,6 +14,7 @@ Registro de los cambios al motor de `recomendador/` (diciembre 2026), por qué s
 | 6 | Propiedad sin dato en la distancia | Se imputaba la media (z = 0) | Cuenta como 1 desviación estándar | `motor.FALTANTE`, `motor.distancia` |
 | 7 | Definición de "relevante" en Precisión@5 | Mismo espesante, NLGI ±1, v40 ±10 % | NLGI ±1, v40 ±10 % (el espesante ya es filtro); se agrega la variante con el grado ISO VG vecino | `reporte.relevante` |
 | 8 | Método por defecto | Coseno | Distancia; el coseno sigue disponible | `motor.recomendar`, `app.py`, `app.js`, `index.html`, hoja Top 5 de `reporte.py` |
+| 9 | Mínimo de 5 recomendaciones | Si los candados dejaban menos de 5, se mostraban menos (o ninguna) | Se completa hasta 5 con las más cercanas que no cumplen, marcadas con lo que incumplen | `motor.MINIMO`, `motor.recomendar` (`incumple`, `relleno`), tarjetas y columna "No cumple" del Excel |
 
 El peso que el usuario elige en la interfaz (×1 a ×3) multiplica al peso base.
 
@@ -40,7 +41,8 @@ El peso que el usuario elige en la interfaz (×1 a ×3) multiplica al peso base.
    | 0.5 desviaciones | 0.55 | 0.94 | 0.75 |
    | 1 desviación (ahora) | 0.62 | 0.94 | 0.76 |
 
-8. **Distancia por defecto.** Con los cambios anteriores, la distancia da 0.62 de Precisión@5 contra 0.23 del coseno (0.86 contra 0.46 con el grado vecino), y la recuperación es igual o mejor. El coseno queda como segunda opinión en la interfaz.
+8. **Distancia por defecto.** Con los cambios anteriores, la distancia daba 0.62 de Precisión@5 contra 0.23 del coseno (0.86 contra 0.46 con el grado vecino), antes del relleno, y la recuperación es igual o mejor. El coseno queda como segunda opinión en la interfaz.
+9. **Mínimo de 5.** El reto pide al menos 5 recomendaciones, pero el catálogo tiene solo 3 grasas de sulfonato de calcio H1 y 1 de complejo de aluminio H1. Las grasas que cumplen los candados siempre van primero; el relleno solo aparece cuando faltan y la tarjeta dice qué candado no cumple (por ejemplo, "No cumple: NSF"), para que el vendedor no lo ofrezca sin revisar.
 
 ## Métricas
 
@@ -52,13 +54,13 @@ Salida de `uv run python recomendador/reporte.py`.
 | Recuperación top 5 | — | — | 1.000 | 1.000 |
 | Recuperación lugar 1 (difícil) | — | — | 0.752 | 0.764 |
 | Recuperación top 5 (difícil) | — | — | 0.979 | 0.992 |
-| Precisión@5 (mismo ISO VG) | 0.13 | 0.14 | 0.233 | 0.619 |
-| Precisión@5 (ISO VG vecino) | — | — | 0.462 | 0.862 |
-| Concordancia coseno-distancia | 0.71 | | 0.343 | |
+| Precisión@5 (mismo ISO VG) | 0.13 | 0.14 | 0.214 | 0.600 |
+| Precisión@5 (ISO VG vecino) | — | — | 0.457 | 0.843 |
+| Concordancia coseno-distancia | 0.71 | | 0.357 | |
 | Reproducible | 1 | | 1 | |
 | R² ajustado regresión (punto de gota) | 0.489 | | 0.489 | |
 
-"Antes" es el motor sin pesos base, sin filtro de espesante y en escala lineal. La recuperación difícil se agregó después, por eso no tiene valor previo.
+"Ahora" incluye el relleno hasta 5 (cambio 9): ANDEROL se mide sobre 5 grasas, 2 de relleno, y por eso la precisión baja un poco respecto a la que se cita en el punto 8. "Antes" es el motor sin pesos base, sin filtro de espesante y en escala lineal. La recuperación difícil se agregó después, por eso no tiene valor previo.
 
 ### Lectura de los números
 
@@ -96,6 +98,6 @@ Salida de `uv run python recomendador/reporte.py`.
 
 ## Limitaciones
 
-- **Pocas grasas H1 por espesante.** Hay 3 de sulfonato de calcio y 1 de complejo de aluminio. Con espesante y H1 fijados, ANDEROL FGCS-2 recibe 3 recomendaciones y no 5. El usuario puede quitar el candado del espesante para ver más.
+- **Pocas grasas H1 por espesante.** Hay 3 de sulfonato de calcio y 1 de complejo de aluminio. Con espesante y H1 fijados, ANDEROL FGCS-2 recibe 3 que cumplen y 2 de relleno sin H1 (cambio 9).
 - **Ajuste con datos de prueba.** Los pesos se ajustaron con las mismas 14 fichas con las que se mide la precisión, así que la precisión está algo inflada. La recuperación no depende de esas fichas.
 - **Lector de PDF ajustado con 5 fichas.** Se ajustó con las 5 fichas de la competencia que hay. Una ficha con otro formato puede necesitar más etiquetas en `lector_pdf.ETIQUETAS`.

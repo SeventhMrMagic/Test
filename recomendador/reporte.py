@@ -34,6 +34,7 @@ def resultados():
                 "Ficha": c["nombre"], "Lugar": lugar, "Código": x["codigo"], "Descripción": x["familia"],
                 "Coseno": x["coseno"], "Similitud distancia": x["distancia"], "Texto (opcional)": s,
                 "Ajustes": sum(a["estado"] == "ajuste" for a in x["ajustes"]),
+                "No cumple": ", ".join(motor.P[k][1] for k in x["incumple"]),
             })
             ajustes += [{"Ficha": c["nombre"], "Código": x["codigo"], "Propiedad": a["etiqueta"],
                          "Actual": a["actual"], "Pedido": a["pedido"], "Unidad": a["unidad"], "Estado": a["estado"]}
