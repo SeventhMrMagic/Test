@@ -63,6 +63,9 @@ COLORES = [
     ("azul", "Azul"), ("roj", "Rojo"), ("verde", "Verde"), ("café", "Café"), ("cobre", "Café"),
     ("blanc", "Blanco"), ("incoloro", "Natural"), ("cristalino", "Natural"), ("amarillo", "Natural"),
     ("natural", "Natural"),
+    # Fichas en inglés.
+    ("amber", "Ámbar"), ("grey", "Gris/negro"), ("gray", "Gris/negro"), ("black", "Gris/negro"),
+    ("blue", "Azul"), ("red", "Rojo"), ("green", "Verde"), ("brown", "Café"), ("white", "Blanco"),
 ]
 
 
@@ -418,48 +421,3 @@ def estimar(item, q):
             "coefs": [{"k": k, "etiqueta": P[k][1], "b": m["b"][j + 1]} for j, k in enumerate(m["xs"])],
             "cambios": cambios, "delta": float(delta), "actual": base,
             "estimado": None if base is None else float(base + delta)}
-
-
-# Valores fuera de estos rangos no son mediciones de una grasa y se ignoran.
-RANGOS_PDF = {
-    "nlgi": (0, 6), "pen": (85, 475), "gota": (80, 400), "v40": (2, 10000),
-    "sold": (50, 1200), "desg": (0.1, 1.5), "timken": (5, 100),
-}
-
-
-def pdf(arch):
-    """Extrae propiedades del texto de una ficha PDF; el usuario las revisa antes de buscar."""
-    import pdfplumber
-    with pdfplumber.open(arch) as doc:
-        txt = "\n".join((pg.extract_text() or "") for pg in doc.pages)
-    t = txt.replace(",", ".")
-    # Los números de norma (ASTM D217, DIN 51562, ...) se confundían con mediciones.
-    t = re.sub(r"\b(?:ASTM|DIN|ISO|IP|EN)(?:\s+(?:ISO|EN))?\s*D?\s*\d+(?:[-–]\d+)?", " ", t, flags=re.IGNORECASE)
-    pats = {
-        "nlgi": r"(?:NLGI)[^\n\d]{0,20}(\d{1,3})",
-        "pen": r"(?:penetra\w*)[^\n\d]{0,60}(\d{3}(?:\s*[–-]\s*\d{3})?)",
-        "gota": r"(?:punto de gota|dropping point)[^\n\d>]{0,40}(>?\s*\d{3})",
-        "v40": r"(?:40\s*°?\s*C)[^\n\d]{0,30}(\d{2,4}(?:\.\d+)?)",
-        "sold": r"(?:soldadura|weld)[^\n\d]{0,40}(\d{3})",
-        "desg": r"(?:desgaste|wear scar|wear)[^\n\d]{0,40}(0\.\d+)",
-        "timken": r"(?:timken)[^\n\d]{0,40}(\d{2})",
-    }
-    out = {}
-    for k, p in pats.items():
-        lo, hi = RANGOS_PDF[k]
-        validos = (num(m.group(1)) for m in re.finditer(p, t, re.IGNORECASE))
-        v = next((x for x in validos if lo <= x <= hi), None)
-        if v is not None:
-            out[k] = v
-    m = re.search(r"(-?\d{2,3})\s*°?\s*C?\s*(?:a|to|hasta|–|-)\s*\+?(\d{3})\s*°?\s*C", t, re.IGNORECASE)
-    if m:
-        out["tmin"], out["tmax"] = float(m.group(1)), float(m.group(2))
-    if re.search(r"\bH1\b", t):
-        out["nsf"] = "H1"
-    for k in ("esp", "base", "color"):
-        lab = {"esp": r"(?:espesante|thickener)", "base": r"(?:aceite base|base oil)", "color": r"(?:color|colour)"}[k]
-        m = re.search(lab + r"[:\s]+([^\n]{3,40})", t, re.IGNORECASE)
-        if m:
-            out[k] = cat(k, m.group(1))
-    out["texto"] = txt
-    return out

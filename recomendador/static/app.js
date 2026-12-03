@@ -848,6 +848,15 @@ async function excel() {
   } catch (e) { aviso(e.message, true); } finally { b.disabled = !st.res?.items.length; }
 }
 
+function gradoPdf(i) {
+  const { archivo, grados, texto } = st.pdf;
+  const g = grados[i];
+  const n = Object.keys(g.valores).length;
+  const nombre = g.nombre && grados.length > 1 ? `${archivo} · ${g.nombre}` : archivo;
+  cargar({ ...g.valores, texto }, n ? `${n} valores extraídos de ${esc(nombre)}. Revísalos antes de buscar.` : `No se reconocieron valores en ${esc(archivo)}. Escríbelos a mano.`, nombre);
+  if (grados.length === 1) aviso(n ? `${n} valores extraídos del PDF.` : "El PDF no trae valores reconocibles.", !n);
+}
+
 async function subir(f) {
   if (!f) return;
   if (f.type !== "application/pdf" && !f.name.toLowerCase().endsWith(".pdf")) { aviso("El archivo debe ser un PDF.", true); return; }
@@ -861,9 +870,12 @@ async function subir(f) {
     const v = await r.json();
     if (!r.ok) throw new Error(v.error);
     $("#consulta").value = "";
-    const n = Object.keys(v).filter((k) => k !== "texto").length;
-    cargar(v, n ? `${n} valores extraídos de ${esc(f.name)}. Revísalos antes de buscar.` : `No se reconocieron valores en ${esc(f.name)}. Escríbelos a mano.`, f.name);
-    aviso(n ? `${n} valores extraídos del PDF.` : "El PDF no trae valores reconocibles.", !n);
+    st.pdf = { archivo: f.name, ...v };
+    const varios = v.grados.length > 1;
+    $("#grado").innerHTML = v.grados.map((g, i) => `<option value="${i}">${esc(g.nombre || f.name)}</option>`).join("");
+    $("#grado-sel").hidden = !varios;
+    gradoPdf(0);
+    if (varios) aviso(`La ficha trae ${v.grados.length} grados. Elige cuál comparar.`);
   } catch (e) { aviso(e.message || "No se pudo leer el PDF.", true); }
   d.classList.remove("leyendo");
   $(".drop-t", d).textContent = "Suelta otra ficha";
@@ -1251,6 +1263,7 @@ async function inicio() {
 }
 
 $("#consulta").addEventListener("change", (e) => fichaGuardada(e.target.value));
+$("#grado").addEventListener("change", (e) => gradoPdf(Number(e.target.value)));
 $("#form").addEventListener("submit", (e) => { e.preventDefault(); buscar(); });
 $("#limpiar").addEventListener("click", limpiar);
 $("#excel").addEventListener("click", excel);

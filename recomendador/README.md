@@ -51,7 +51,8 @@ Atajos: `Ctrl K` (`⌘ K` en Mac) abre la paleta de comandos para cargar fichas,
 | Archivo | Qué hace |
 |---|---|
 | `app.py` | Rutas Flask: `/`, `/api/props`, `/api/consultas`, `/api/catalogo`, `/api/pdf`, `/api/recomendar`, `/api/estimar`, `/api/excel` |
-| `motor.py` | Lectura del catálogo, filtros obligatorios, similitud coseno y por distancia, ajustes, regresión y lectura de PDF |
+| `motor.py` | Lectura del catálogo, filtros obligatorios, similitud coseno, por distancia y de texto, ajustes y regresión |
+| `lector_pdf.py` | Lectura de fichas PDF: tablas con un juego de valores por grado, conversión de unidades y respaldo en el texto |
 | `reporte.py` | Top 5 de cada ficha de la competencia, ajustes, punto de gota estimado y métricas de evaluación en `data/processed/resultados_recomendador.xlsx` |
 | `demo.py` | Genera `data/catalogo_demo.csv` (60 grasas simuladas, mismo esquema de 76 columnas, semilla fija) |
 | `templates/index.html`, `static/style.css`, `static/app.js` | Interfaz |
