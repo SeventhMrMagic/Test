@@ -66,7 +66,10 @@ def pdf():
     a = request.files.get("pdf")
     if not a:
         raise ValueError("Adjunta un PDF.")
-    return jsonify(lector_pdf.leer_pdf(io.BytesIO(a.read())))
+    try:
+        return jsonify(lector_pdf.leer_pdf(io.BytesIO(a.read())))
+    except Exception as e:
+        raise ValueError("No se pudo leer el archivo como PDF.") from e
 
 
 @app.post("/api/recomendar")

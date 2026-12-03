@@ -306,7 +306,7 @@
         <h2>Antes de medir</h2>
         <p>Cada propiedad se estandariza con la media y la desviación del catálogo completo, <i>z = (x − μ) / σ</i>, y solo cuentan las propiedades que trae la ficha. La viscosidad se compara en escala logarítmica, porque los grados ISO VG crecen ~1.5 veces de uno a otro.</p>
         <p>Cada propiedad tiene un peso base que multiplica al que eliges: la viscosidad del aceite base pesa 4, por ser el primer criterio al elegir una grasa, y NLGI y penetración pesan 0.5 cada una, porque miden la misma consistencia. Las demás pesan 1.</p>
-        <p>Las propiedades con candado son filtros: la grasa que no las cumple, o no tiene el dato, se descarta. El espesante y el grado H1 se fijan solos al cargar una ficha, porque mezclar espesantes incompatibles daña la grasa.</p>
+        <p>Las propiedades con candado son filtros: la grasa que no las cumple, o no tiene el dato, se descarta. Si quedan menos de 5, la lista se completa con las más cercanas que no cumplen, marcadas en rojo con lo que les falta. El espesante y el grado H1 se fijan solos al cargar una ficha, porque mezclar espesantes incompatibles daña la grasa.</p>
 
         <h2>Ajustes</h2>
         <p>Una propiedad numérica necesita ajuste si se aleja más de ±10 % de lo pedido. En los límites, pasarse en la dirección segura no cuenta: un punto de gota más alto o un desgaste menor cumplen. NLGI y categorías deben coincidir exactamente.</p>
@@ -332,7 +332,7 @@
         <p>Con <b>+ Texto</b>, la descripción de la ficha se compara con el subtítulo, la descripción, los beneficios y las aplicaciones de cada grasa usando TF-IDF (scikit-learn) y similitud coseno. Se usan fragmentos de 4 y 5 letras para que «alimenticio» y «alimenticia» coincidan. El resultado se suma al puntaje con peso 0.15, así que solo desempata o ajusta el orden: las propiedades siguen mandando. Solo 51 grasas tienen descripción; las demás no reciben ese extra.</p>
 
         <h2>Regresión lineal multivariada</h2>
-        <p>El punto de gota se modela con la temperatura máxima de servicio, la viscosidad a 40 °C, la penetración y la soldadura de cuatro bolas. Con los coeficientes se estima cuánto cambiaría el punto de gota de la grasa elegida si esas propiedades se llevaran a lo pedido. Indica la dirección del cambio; no sustituye la formulación en laboratorio.</p>
+        <p>El punto de gota se modela con la temperatura máxima de servicio, la viscosidad a 40 °C, la penetración y la soldadura de cuatro bolas. Con los coeficientes se estima cuánto cambiaría el punto de gota de la grasa elegida si las que no cumplen se llevaran a lo pedido; las que ya cumplen no se tocan. Indica la dirección del cambio; no sustituye la formulación en laboratorio.</p>
       </article>
     </main>
   </div>

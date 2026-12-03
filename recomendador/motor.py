@@ -40,6 +40,12 @@ P = {p[0]: p for p in PROPS}
 NUM = [p[0] for p in PROPS if p[4] != "cat"]
 TOL = 0.10
 NLGI = {"000": -2, "00": -1}
+# Valores fuera de estos rangos no son mediciones de una grasa: en el catálogo se
+# tratan como faltantes y en una consulta se rechazan.
+RANGOS = {
+    "nlgi": (-2, 6), "pen": (85, 475), "gota": (80, 400), "tmax": (40, 300), "tmin": (-80, 20),
+    "v40": (2, 10000), "sold": (50, 1200), "desg": (0.1, 1.5), "timken": (5, 100), "lavado": (0, 100),
+}
 
 # Peso base de cada propiedad; el peso que elige el usuario lo multiplica.
 # La viscosidad es la propiedad más importante al elegir una grasa (con ×2 las
@@ -177,6 +183,8 @@ def catalogo():
     p = ruta()
     d = candidatos(leer(p))
     f = rasgos(d)
+    for k, (lo, hi) in RANGOS.items():
+        f[k] = f[k].where(f[k].between(lo, hi))
     codigo = d["codigo_producto"] if "codigo_producto" in d else d["CodigoProducto"]
     f["codigo"] = codigo.astype("string").str.replace(r"\.0$", "", regex=True).fillna("s/c")
     f["familia"] = descripcion(d)
@@ -250,6 +258,10 @@ def limpio(q):
         out[k] = num(v) if k in NUM else str(v)
         if k in NUM and np.isnan(out[k]):
             del out[k]
+        elif k in RANGOS and not RANGOS[k][0] <= out[k] <= RANGOS[k][1]:
+            lo, hi = RANGOS[k]
+            unidad = "" if k == "nlgi" else f" {P[k][3]}"
+            raise ValueError(f"{P[k][1]} debe estar entre {lo:g} y {hi:g}{unidad}.")
     return out
 
 
@@ -444,13 +456,16 @@ def modelo(y="gota", xs=("tmax", "v40", "pen", "sold")):
 
 
 def estimar(item, q):
-    """Cambio estimado en el punto de gota si la grasa se ajusta a los valores de la consulta."""
+    """Cambio estimado en el punto de gota si se ajustan las propiedades que no cumplen la consulta.
+
+    Las que ya cumplen (por ejemplo, 190 °C cuando se pide un mínimo de 180) no se tocan.
+    """
     m = modelo()
     q = limpio(q)
     v = item["valores"]
     cambios, delta = [], 0.0
     for j, k in enumerate(m["xs"]):
-        if k in q and v.get(k) is not None and q[k] != v[k]:
+        if k in q and v.get(k) is not None and dentro(k, v[k], q[k]) is False:
             dx = float(q[k] - v[k])
             delta += m["b"][j + 1] * dx
             cambios.append({"k": k, "etiqueta": P[k][1], "de": v[k], "a": float(q[k]), "unidad": P[k][3]})
