@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
+from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.impute import SimpleImputer
 from sklearn.metrics.pairwise import cosine_similarity
 from sklearn.pipeline import Pipeline
@@ -39,6 +40,10 @@ P = {p[0]: p for p in PROPS}
 NUM = [p[0] for p in PROPS if p[4] != "cat"]
 TOL = 0.10
 NLGI = {"000": -2, "00": -1}
+
+# Similitud de texto (opcional): se suma al puntaje con este peso.
+COLUMNAS_TEXTO = ["subtitulo", "descripcion", "beneficios", "aplicaciones"]
+PESO_TEXTO = 0.15
 
 # Mismo vocabulario que scripts/esquema.py, para que PDF, demo y base limpia coincidan.
 ESPESANTES = [
@@ -189,7 +194,8 @@ def consultas():
     out = []
     for i in d.index:
         q = {k: (None if pd.isna(f.at[i, k]) else (float(f.at[i, k]) if k in NUM else str(f.at[i, k]))) for k in P}
-        out.append({"id": int(i), "nombre": str(nombres[i]), "fuente": str(fuentes[i]), "valores": q})
+        texto = d.at[i, "subtitulo"] if "subtitulo" in d and not pd.isna(d.at[i, "subtitulo"]) else ""
+        out.append({"id": int(i), "nombre": str(nombres[i]), "fuente": str(fuentes[i]), "valores": q, "texto": texto})
     return out
 
 
@@ -308,11 +314,37 @@ def distancia(f, g, q, w):
     return np.sqrt(sq / wt)
 
 
-def recomendar(q, oblig=(), pesos=None, metodo="coseno", orden="similitud", n=10):
+@lru_cache(maxsize=1)
+def textos():
+    """TF-IDF del subtítulo, descripción, beneficios y aplicaciones de cada candidata.
+
+    Usa n-gramas de 4 y 5 caracteres para que "alimenticio" y "alimenticia"
+    coincidan. Solo las grasas de datos_grasas_Tec tienen descripción.
+    """
+    d = candidatos(leer(ruta()))
+    if not set(COLUMNAS_TEXTO) <= set(d):
+        return None
+    texto = d[COLUMNAS_TEXTO].fillna("").agg(" ".join, axis=1)
+    vec = TfidfVectorizer(strip_accents="unicode", analyzer="char_wb", ngram_range=(4, 5))
+    return vec, vec.fit_transform(texto), texto.str.strip().ne("").to_numpy()
+
+
+def similitud_texto(texto, pos):
+    """Coseno TF-IDF entre el texto de la consulta y las candidatas; None si la grasa no tiene descripción."""
+    t = textos()
+    if t is None or not texto.strip():
+        return [None] * len(pos)
+    vec, X, tiene = t
+    s = cosine_similarity(vec.transform([texto]), X[pos])[0]
+    return [float(v) if tiene[p] else None for v, p in zip(s, pos)]
+
+
+def recomendar(q, oblig=(), pesos=None, metodo="coseno", orden="similitud", n=10, texto=""):
     """Ordena las grasas del catálogo por parecido con la consulta q.
 
     oblig: propiedades que funcionan como filtro. pesos: importancia de cada
-    propiedad (1 por defecto). metodo: "coseno" o "distancia".
+    propiedad (1 por defecto). metodo: "coseno" o "distancia". texto: descripción
+    de la ficha; si se da, la similitud TF-IDF se suma al puntaje con PESO_TEXTO.
     """
     f, demo = catalogo()
     q = limpio(q)
@@ -326,12 +358,17 @@ def recomendar(q, oblig=(), pesos=None, metodo="coseno", orden="similitud", n=10
     g = f[m]
     if g.empty:
         return {"demo": demo, "total": len(f), "descartadas": len(f), "items": [], "usadas": list(q)}
+    pos = np.flatnonzero(m)
     d = distancia(f, g, q, w)
-    t = pd.DataFrame({"cos": coseno(q, np.flatnonzero(m), w), "dist": 1 / (1 + d), "d": d}, index=g.index)
+    t = pd.DataFrame({"cos": coseno(q, pos, w), "dist": 1 / (1 + d), "d": d}, index=g.index)
+    t["txt"] = similitud_texto(texto, pos)
     t["aj"] = [len([a for a in ajustes(g.loc[i], q) if a["estado"] == "ajuste"]) for i in g.index]
     t["rk_cos"] = t["cos"].rank(ascending=False, method="first").astype(int)
     t["rk_dist"] = t["dist"].rank(ascending=False, method="first").astype(int)
     s = "cos" if metodo == "coseno" else "dist"
+    if texto.strip():
+        t["total"] = t[s] + PESO_TEXTO * t["txt"].fillna(0.0)
+        s = "total"
     t = t.sort_values(["aj", s] if orden == "ajustes" else [s, "aj"], ascending=[True, False] if orden == "ajustes" else [False, True])
     items = []
     for i in t.index[: max(5, n)]:
@@ -341,6 +378,8 @@ def recomendar(q, oblig=(), pesos=None, metodo="coseno", orden="similitud", n=10
             "color": None if pd.isna(r["color"]) else str(r["color"]), "coseno": round(float(t.at[i, "cos"]), 4),
             "distancia": round(float(t.at[i, "dist"]), 4), "d": round(float(t.at[i, "d"]), 4),
             "rk_cos": int(t.at[i, "rk_cos"]), "rk_dist": int(t.at[i, "rk_dist"]),
+            "texto": None if pd.isna(t.at[i, "txt"]) else round(float(t.at[i, "txt"]), 4),
+            "total": round(float(t.at[i, "total"]), 4) if "total" in t else None,
             "ajustes": ajustes(r, q),
             "valores": {k: (None if pd.isna(r[k]) else (float(r[k]) if k in NUM else str(r[k]))) for k in P},
         })
@@ -422,4 +461,5 @@ def pdf(arch):
         m = re.search(lab + r"[:\s]+([^\n]{3,40})", t, re.IGNORECASE)
         if m:
             out[k] = cat(k, m.group(1))
+    out["texto"] = txt
     return out
