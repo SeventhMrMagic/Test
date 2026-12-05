@@ -1,5 +1,20 @@
-# Test
-Prueba para MA2003
+# Recomendador de grasas Interlub
+
+Reto de MA2003B. Dada la ficha técnica de una grasa de la competencia, el
+sistema recomienda al menos 5 grasas del catálogo de Interlub, indica qué
+propiedades habría que ajustar en cada una y estima con una regresión lineal
+el punto de gota después del ajuste.
+
+| Carpeta | Contenido |
+|---|---|
+| [`recomendador/`](recomendador/) | Motor, lector de PDF, app Flask y métricas; instrucciones en su README |
+| [`scripts/`](scripts/) | Limpieza y unificación de las fuentes, cifrado de datos con DVC + age |
+| [`docs/`](docs/) | Registro de decisiones del motor con su efecto en las métricas |
+| `notebooks/` | Exploración inicial |
+| `data/` | Datos de Interlub, cifrados; en el repositorio solo hay punteros de DVC |
+
+Los datos son confidenciales. Para correr la app sin ellos, `recomendador/`
+trae un catálogo simulado.
 
 ## Limpieza de datos
 

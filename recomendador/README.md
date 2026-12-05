@@ -30,11 +30,14 @@ Abre http://127.0.0.1:5000. La app solo escucha en tu computadora y no usa servi
 
 ## Usar el catálogo real sin exponerlo
 
-1. Descifra la base con el flujo del equipo (DVC + age) dentro de `data/real/`. Esa carpeta está en `.gitignore`.
-2. Copia `config.local.ejemplo` a `config.local` y ajusta la ruta, o define la variable `CATALOGO=ruta/al/archivo`.
-3. Reinicia la app. La etiqueta de la barra superior cambia de «Catálogo demo» a «Catálogo local».
+El catálogo se elige en este orden:
 
-Si no hay `CATALOGO`, se usa `data/catalogo_demo.csv`. Los errores nunca incluyen filas de datos y la vista Catálogo solo muestra conteos y porcentajes.
+1. La variable de entorno `CATALOGO=ruta/al/archivo` (CSV o Excel).
+2. La línea `CATALOGO=` de `config.local` (copia `config.local.ejemplo`).
+3. `../data/processed/productos_unificados.csv`, la base que genera `scripts/limpiar_datos.py` después de descifrar los datos con DVC + age.
+4. `data/catalogo_demo.csv`, con grasas simuladas.
+
+Los CSV y Excel de `data/processed/`, la carpeta `data/real/` y `config.local` están en `.gitignore`. Al cambiar de catálogo hay que reiniciar la app; la etiqueta de la barra superior dice «Catálogo demo» o «Catálogo local». Los errores nunca incluyen filas de datos y la vista Catálogo solo muestra conteos y porcentajes.
 
 ## Interfaz
 
@@ -58,6 +61,21 @@ Atajos: `Ctrl K` (`⌘ K` en Mac) abre la paleta de comandos para cargar fichas,
 | `templates/index.html`, `static/style.css`, `static/app.js` | Interfaz |
 | `static/liquido.js` | Simulación de grasa en tiempo real (WebGL) de la pantalla de inicio; si el equipo no tiene WebGL se muestra la gota fija |
 
-## Estado
+## Método
 
-La interfaz está completa. `motor.py` usa una conversión provisional de rangos y categorías; se sustituye por `limpieza.py` en la siguiente fase.
+1. La ficha se limpia con las mismas reglas que el catálogo y se validan los rangos de `motor.RANGOS`.
+2. El espesante y el grado H1 son filtros obligatorios por defecto. Si dejan menos de 5 grasas, la lista se completa con las más cercanas que no cumplen, marcadas.
+3. Las propiedades numéricas se escalan con puntaje z (la viscosidad en log10). La similitud por defecto es `1 / (1 + d)`, con `d` una distancia euclidiana ponderada; un dato faltante cuenta como una desviación estándar. El coseno de scikit-learn queda como alternativa.
+4. Pesos base: viscosidad ×4, NLGI y penetración ×0.5, el resto ×1.
+5. Una propiedad cumple si va en la dirección segura (por ejemplo, más punto de gota) o si difiere 10 % o menos de lo pedido. Las que no cumplen son los ajustes.
+6. `estimar` aplica la regresión `gota ~ tmax + v40 + pen + sold` (R² ajustado 0.52) solo a las variables que no cumplen.
+
+El porqué de cada decisión y su efecto en las métricas está en [`docs/decisiones_recomendador.md`](../docs/decisiones_recomendador.md).
+
+## Métricas
+
+```bash
+python reporte.py
+```
+
+Genera el top 5 y los ajustes de las 14 fichas de la competencia, y las métricas de recuperación, precisión@5, concordancia y reproducibilidad, en `data/processed/resultados_recomendador.xlsx`. Necesita el catálogo real.
