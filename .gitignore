@@ -24,9 +24,6 @@ data/raw/*.xlsx
 data/processed/*.xlsx
 !data/processed/.gitkeep
 
-## Reportes
-!reports/figures/.gitkeep
-
 ## Archivos del sistema operativo
 .DS_Store
 Thumbs.db
